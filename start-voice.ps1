@@ -18,7 +18,7 @@ if ($LASTEXITCODE -ne 0) { throw 'ngrok 本地配置检查失败；请核对配�
 if ($CheckOnly) { Write-Output '离线预检通过。未创建隧道、通话或模型请求。'; return }
 
 # Fail before launching anything rather than replace another project or a Mock app.
-foreach ($fusionPort in @(8010,8011,5178,5179,4041)) {
+foreach ($fusionPort in @(8010,8011,5178,5179,4041,8015,5185)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $fusionPort -ErrorAction SilentlyContinue) {
         throw "端口 $fusionPort 已被占用。若为本工程，请先运行 .\stop-voice.cmd；其他应用请自行关闭或调整端口。"
     }

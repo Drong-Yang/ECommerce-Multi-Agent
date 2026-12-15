@@ -69,6 +69,7 @@ class EmbeddingService:
 
 class MilvusResponseError(RuntimeError):
     def __init__(self, operation, code):
+        self.operation = operation
         self.code = code
         super().__init__(f"Milvus {operation} 失败（code={code}）；检查服务、集合及导入状态")
 

@@ -2,10 +2,11 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import * as auth from './api.js'
 import LegacyCreator from './LegacyCreator.vue'
+import OperationsPanel from './OperationsPanel.vue'
 import SupportWikiEditor from './SupportWikiEditor.vue'
 import { createFusionClient } from './fusion-api.js'
 import { isVoiceChannelReady, openVoiceChannel, voiceChannelNotice } from './voice-channel.js'
-import { normalizeTask, mergeTaskSnapshot, approvedAssetForTask, applyTaskEvent, draftInsightFromTurn, turnContentAction, canCreateInsight, canPublishAsset } from './fusion-state.js'
+import { normalizeTask, mergeTaskSnapshot, approvedAssetForTask, applyTaskEvent, draftInsightFromTurn, turnContentAction, canCreateInsight, canPublishAsset, teamPlanView } from './fusion-state.js'
 import { lineDiff, versionView } from './version-diff.js'
 import { assetReuseView, faqReuseView, createFaqVerification } from './faq-reuse-view.js'
 
@@ -28,7 +29,8 @@ const modelWikiInsight = computed(() => consultationTurns.value.some(turn =>
   turn.turn_id === insightDraft.value?.turn_id && turn.contentAction === 'model_wiki'))
 const assetRows = computed(() => assets.value.map(asset => ({ ...asset, reuseView: assetReuseView(asset, knowledge.value?.knowledge_snapshot_id) })))
 let eventsAbort = null, refreshTimer = null
-const titles = { consultation: '客服试聊', tasks: '内容任务', assets: '内容资产', free: '自由创作' }
+const titles = { consultation: '客服试聊', operations: '运营协同', tasks: '内容任务', assets: '内容资产', free: '自由创作' }
+const creativeThread = ref(''), operationId = ref('')
 const phaseNames = { queued: '等待执行', running: '正在生成', waiting_human: '等待人工决策', text_approved: '文本已批准', failed: '执行失败', interrupted: '已中断', completed: '已完成' }
 const assetNames = { draft: '待发布', published: '已发布', stale: '知识已更新', revoked: '已撤回', superseded: '已有更新版本' }
 const typeNames = { faq: 'FAQ', article: '图文', wiki: '售后 Wiki' }
@@ -37,7 +39,10 @@ const answerRoutes = { support_wiki: '直接复用售后 Wiki', catalog_quote: '
   recommendation: '商品推荐', assistant_intro: '客服能力说明', model_assist: 'DeepSeek 辅助 · 未经资料核验',
   context_followup: '结合会话回答', clarification: '确认咨询对象' }
 const relatedWikiPages = computed(() => assets.value.filter(asset => asset.wiki_eligible && asset.task_id !== current.value?.task_id))
-const nodeNames = { plan_topics: '准备选题', write_draft: '撰写正文', quality_check: '检查内容要求', fact_check: '核对商品事实', human_review: '等待审稿' }
+const team = computed(() => teamPlanView(current.value))
+const nodeNames = { supervise: '监督者正在拆解需求', product: '筛选商品资料', policy: '筛选规则依据',
+  assess: '复核研究缺口并按需补查', review_research: '等待核对资料缺口',
+  plan_topics: '准备选题', write_draft: '撰写正文', quality_check: '检查内容要求', fact_check: '核对商品事实', human_review: '等待审稿' }
 const article = computed(() => versionView(current.value, selectedVersion.value))
 const differences = computed(() => article.value.previous === null ? [] : lineDiff(article.value.previous, article.value.content))
 const taskSource = computed(() => current.value?.source)
@@ -114,6 +119,7 @@ function switchAuthMode() {
   error.value = ''
 }
 function logout() {
+  operationId.value = ''; creativeThread.value = ''
   auth.logout()
   user.value = null
   voiceAvailability.value = null
@@ -220,6 +226,22 @@ async function bridge() {
       product_scope: productScope.value.split(/[,，\s]+/).filter(Boolean),
       content_brief: { audience: audience.value, min_chars: format.value === 'faq' ? 80 : 600, max_chars: format.value === 'faq' ? 500 : 1400 } })
     insightDraft.value = null; page.value = 'tasks'; await openTask(task.task_id); await lists()
+  })
+}
+function openChild(child) {
+  run(async () => {
+    await lists()
+    if (child.task_id) return openTask(child.task_id)
+    if (child.session_id) {
+      if (sending.value) throw new Error('请等待当前客服回答完成')
+      await loadConsultation(child.session_id)
+      highlightedTurn.value = child.turn_id
+      page.value = 'consultation'
+      await scrollToLatest(true)
+    } else if (child.thread_id) {
+      creativeThread.value = child.thread_id
+      page.value = 'free'
+    }
   })
 }
 async function openTask(id) {
@@ -367,7 +389,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
 <template>
   <main v-if="!user" class="fusion-login">
     <div class="login-copy">
-      <p class="login-brand"><span class="brand-mark" aria-hidden="true">营</span> 多Agent运营协同平台</p>
+      <p class="login-brand"><span class="brand-mark" aria-hidden="true">营</span> 电商多智能体协同运营平台</p>
       <h1>从客服咨询到<br>可复用的内容</h1>
       <p>用商品资料回答咨询，让审定的售后答复进入 Wiki。</p>
     </div>
@@ -380,7 +402,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
   </main>
   <div v-else class="fusion-shell">
     <aside class="fusion-nav">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">营</span><strong>多Agent运营协同平台</strong></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">营</span><strong>电商多智能体<br>协同运营平台</strong></div>
       <nav aria-label="工作台">
         <button v-for="(title, key) in titles" :key="key" :class="{ active: page === key }" :aria-current="page === key ? 'page' : undefined" @click="page = key; error = ''">
           {{ title }}<span v-if="key === 'tasks'">{{ tasks.length }}</span><span v-if="key === 'assets'">{{ assets.length }}</span>
@@ -395,7 +417,9 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
       </header>
       <p v-if="error" class="error global-error" role="alert">{{ error }}<button class="text-button" @click="error = ''">关闭</button></p>
 
-      <div v-if="page === 'consultation'" class="consult-grid">
+      <OperationsPanel v-if="page === 'operations'" :client="client" v-model:operation-id="operationId"
+        @open="openChild" @unauthorized="logout" @changed="run(lists)" />
+      <div v-else-if="page === 'consultation'" class="consult-grid">
         <section class="surface conversation"><div class="section-head"><div><h2>商品与售后咨询</h2><p>回答可查看来源，有价值的问题可转为内容任务。</p></div><button class="secondary" :disabled="sending || busy" @click="run(newSession)">新会话</button></div>
           <div class="session-toolbar"><select aria-label="咨询会话" :value="session?.session_id" :disabled="sending || busy" @change="switchSession"><option v-for="item in sessions" :key="item.session_id" :value="item.session_id">{{ item.channel === 'voice' ? '语音咨询' : '文字咨询' }} · {{ item.last_question || '尚无提问' }}</option></select><button class="text-button" :disabled="busy" @click="run(lists)">刷新会话</button></div>
           <section v-if="verificationTarget" class="reuse-verification" aria-label="客服素材验证"><div class="section-head"><strong>正在验证：{{ verificationTarget.title }}</strong><button class="text-button" @click="verificationTarget = null">收起</button></div><p>{{ verificationTarget.sent ? '请查看新回答的来源与回答路径。' : '已新建文字会话并预填问题，点击“发送问题”后查看结果。' }}</p><p v-if="verificationTarget.kind === 'wiki'" class="support">已发布 Wiki 通过标准问题和审核过的别名匹配。</p></section>
@@ -414,7 +438,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
             <div class="answer"><span>客服助手 · 正在回答</span><p>{{ liveAnswer || '正在查找资料…' }}</p></div>
           </article>
           </div>
-          <form class="message-form" @submit.prevent="send"><textarea ref="composer" v-model="question" :disabled="!session" aria-label="咨询问题" placeholder="输入商品或售后问题，例如 SC-PB27 多重？" rows="2" maxlength="3000"></textarea><button class="primary" :disabled="!session || sending || !question.trim()">{{ !session ? '准备会话…' : sending ? '回答中…' : '发送问题' }}</button></form>
+          <form class="message-form" @submit.prevent="send"><textarea ref="composer" v-model="question" :disabled="!session || busy" aria-label="咨询问题" placeholder="输入商品或售后问题，例如 SC-PB27 多重？" rows="2" maxlength="3000"></textarea><button class="primary" :disabled="!session || busy || sending || !question.trim()">{{ !session ? '准备会话…' : sending ? '回答中…' : '发送问题' }}</button></form>
         </section>
         <aside class="consult-side"><section v-if="insightDraft" class="surface">
             <div class="section-head"><h2>{{ modelWikiInsight ? '转为售后 Wiki 任务' : '转为内容任务' }}</h2><button class="text-button" :disabled="busy" @click="insightDraft = null">取消</button></div>
@@ -423,6 +447,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
             <label v-if="!modelWikiInsight">内容类型<select v-model="format" aria-label="内容类型"><option value="faq">简短 FAQ</option><option value="article">图文介绍</option><option v-if="wikiOption" value="wiki">售后 Wiki</option></select></label>
             <template v-if="format !== 'wiki'"><label>商品型号<input v-model="productScope" placeholder="多个型号以逗号分隔"></label><label>面向谁<input v-model="audience"></label></template>
             <p v-else-if="!modelWikiInsight" class="support">资料不足也可建任务。核验手册或公告后，再审核适用范围与处理步骤。</p>
+            <p v-if="format !== 'wiki' && knowledge?.mode === 'live'" class="support">真实模式会将摘要、创作要求和候选资料发送给已配置的模型服务，包括用于分工和筛选的 DeepSeek。请先核对内容。</p>
             <label class="check"><input type="checkbox" v-model="insightDraft.confirmed">我已核对摘要并移除不必要的个人信息</label>
             <button class="primary" :disabled="busy || !canCreateInsight(insightDraft)" @click="bridge">{{ busy ? '正在创建…' : modelWikiInsight ? '创建售后 Wiki 任务' : '创建内容任务' }}</button>
           </section>
@@ -445,6 +470,30 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
         <section v-if="current" class="task-content"><div class="surface"><div class="section-head"><div><h2>{{ current.topic_direction }}</h2><p>{{ current.source.insight_id ? '来自已确认的咨询线索' : '直接创作' }} · {{ typeNames[current.content_type] }}</p></div><span class="badge muted">{{ phaseNames[current.status] || current.status }}</span></div>
           <button v-if="taskSource?.session_id && taskSource?.turn_id" class="text-button source-link" :disabled="busy || sending" @click="openSourceConsultation">查看来源咨询 ↗</button>
           <p v-if="['queued','running'].includes(current.status)" class="progress" role="status">{{ nodeNames[current.node] || '任务执行中，可离开页面后继续查看。' }}</p><p v-if="current.error" class="error">{{ current.error }}</p><button v-if="['failed','interrupted'].includes(current.status)" class="secondary" :disabled="busy" @click="action('retry')">核对后重试</button>
+          <p v-if="team?.notice" class="support">{{ team.notice }}</p>
+          <details v-else-if="team" class="team-plan" :open="['select_topic','review_research'].includes(current.interrupt_info?.action_required)">
+            <summary>协作分工 · {{ team.label }}{{ team.parallel ? ' · 双路并行研究' : '' }}</summary>
+            <dl>
+              <template v-for="row in team.rows" :key="row.name">
+                <dt>{{ row.name }}</dt>
+                <dd>{{ row.goal }}
+                  <small v-if="row.titles.length">参考资料 · {{ row.titles.join('、') }}</small>
+                  <small v-if="row.warning" class="warning">{{ row.warning }}</small>
+                </dd>
+              </template>
+            </dl>
+            <div v-for="item in current.values.replan_log" :key="item.round" class="support">
+              <strong>第 {{ item.round }} 轮补查</strong>
+              <p v-for="(query, role) in item.queries" :key="role">{{ role === 'product' ? '商品' : '规则' }} · {{ item.gaps[role] }} → {{ query }} · 新增 {{ item.added[role].length }} 条</p>
+            </div>
+            <p class="support">选题由运营确认。正文经质量评审和事实检查后，交由人工审核。</p>
+          </details>
+          <div v-if="current.interrupt_info?.action_required === 'review_research' && current.status === 'waiting_human'">
+            <p class="warning">{{ current.interrupt_info.message }}。继续后仍须选题、核验事实并审核正文。</p>
+            <details v-for="ref in current.evidence_refs" :key="ref.chunk_id"><summary>{{ ref.source_section || ref.chunk_id }}</summary><pre class="prose">{{ ref.content }}</pre></details>
+            <button class="secondary" :disabled="busy" @click="action('acknowledge_gaps')">已核对缺口，继续选题</button>
+          </div>
+          <button v-if="current.operation_id" class="text-button" @click="operationId = current.operation_id; page = 'operations'">查看所属协同计划 ↗</button>
           <div v-if="current.interrupt_info?.action_required === 'select_topic' && current.status === 'waiting_human'" class="topics"><h3>请选择选题</h3><button v-for="topic in current.generated_topics" :key="topic" :disabled="busy" @click="action('select_topic', { selected_topic: topic })">{{ topic }} <span>选择 →</span></button></div></div>
           <section v-if="current.content_type === 'wiki'" class="surface">
             <button v-if="current.wiki_asset_id" class="secondary" :disabled="busy" @click="showAsset(current.wiki_asset_id)">查看最近审核版本</button>
@@ -487,7 +536,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
           </div>
         </template>
         <template v-else><pre class="prose">{{ asset.content }}</pre><div v-if="asset.image_urls?.length" class="gallery asset-gallery"><img v-for="(url, i) in asset.image_urls" :key="url" :src="url" :alt="'资产配图 ' + (i + 1)" loading="lazy"></div><section class="asset-reuse" aria-label="客服选用条件"><h3>{{ asset.content_type === 'faq' ? '客服选用条件' : '内容用途' }}</h3><p>{{ asset.reuseView.message }}</p><p v-if="asset.content_type === 'faq'" class="support">商品范围：{{ asset.product_scope?.length ? asset.product_scope.join('、') : '通用政策' }}<span v-if="asset.reuseView.intent_labels.length"> · 问题主题：{{ asset.reuseView.intent_labels.join('、') }}</span></p><p v-if="asset.reuseView.question" class="sample-question">验证问题：{{ asset.reuseView.question }}</p><p v-if="asset.reuseView.canVerify" class="support">验证会新建文字会话并预填问题，不会自动发送。</p></section><div class="actions"><button v-if="asset.content_type === 'faq'" class="secondary" :disabled="busy || sending || !asset.reuseView.canVerify" @click="verifyAsset(asset)">去客服验证</button><button class="secondary" @click="run(() => openTask(asset.task_id))">查看来源任务</button><button v-if="asset.content_type === 'faq'" class="primary" :disabled="busy || !canPublishAsset(asset, knowledge?.knowledge_snapshot_id)" @click="publish(asset)">发布为客服素材</button><button v-if="asset.publication_status === 'published'" class="secondary danger" :disabled="busy" @click="revoke(asset)">撤回素材</button></div></template></article></section>
-      <section v-else class="legacy-host"><LegacyCreator /></section>
+      <section v-else class="legacy-host"><LegacyCreator :initial-thread="creativeThread" /></section>
     </main>
   </div>
 </template>
@@ -674,6 +723,13 @@ summary { cursor: pointer; color: var(--accent-dark); }
 .empty-task p { margin-top: 8px; color: var(--muted-ink); font-size: 13px; }
 .prose { margin: 16px 0; color: var(--ink); font: 14px/1.8 'Segoe UI', 'Microsoft YaHei', sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .progress { color: var(--accent); font-size: 13px; margin-top: 12px; }
+.team-plan { margin-top: 14px; background: var(--tint); border-radius: 9px; padding: 12px 14px; font-size: 13px; }
+.team-plan summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.team-plan dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; line-height: 1.6; margin: 12px 0; }
+.team-plan dt { font-weight: 600; }
+.team-plan dd { margin: 0; overflow-wrap: anywhere; }
+.team-plan small { display: block; color: var(--muted-ink); font-size: 12px; }
+.team-plan .warning { color: #94411b; font-weight: 600; }
 .topics { display: grid; gap: 8px; margin-top: 16px; }
 .topics h3 { font-size: 14px; }
 .topics button { display: flex; justify-content: space-between; gap: 8px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; text-align: left; }
@@ -721,7 +777,7 @@ summary { cursor: pointer; color: var(--accent-dark); }
   .login-copy h1 { margin: 14px 0 8px; }
   .fusion-shell { grid-template-columns: 1fr; }
   .fusion-nav { z-index: 3; height: auto; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); }
-  .fusion-nav nav { display: flex; flex: 1; justify-content: flex-end; }
+  .fusion-nav nav { display: flex; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
   .fusion-nav nav button { padding: 7px; font-size: 13px; white-space: nowrap; }
   .fusion-nav nav span, .nav-foot p { display: none; }
   .nav-foot { flex-shrink: 0; margin: 0; padding: 0; border: 0; }

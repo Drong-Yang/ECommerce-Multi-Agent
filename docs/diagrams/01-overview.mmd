@@ -1,0 +1,25 @@
+flowchart TB
+    A(["运营人员提交需求"]):::human --> B["全局监督者 · 拆分任务与分配角色"]:::plan
+    B --> C["预览分工 · 按需分析近期咨询"]:::data
+    C --> D["人工确认计划与来源"]:::human
+    D -->|主推决策| F["专家独立评议 · 按需复议"]:::work
+    F -->|一致或人工裁决| G["分派已确认的任务"]:::plan
+    D -->|常规任务| G
+    G --> H["客服试聊"]:::work
+    G --> I["售后 Wiki"]:::work
+    G --> J["FAQ 与商品文章"]:::work
+    G --> K["自由创作"]:::work
+    H --> R["保存问答与证据"]:::data
+    I --> S["核实来源 · 起草知识页"]:::data
+    J --> L["内容监督者 · 按需补查"]:::plan
+    L --> M["人工选题 · 写作与校验"]:::work
+    M --> N["人工审核"]:::human
+    S --> N
+    N -->|单独发布 FAQ 或 Wiki| O[("供后续客服复用")]:::data
+    K --> P["人工选题与审稿"]:::human
+    classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
+    classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
+    classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
+    linkStyle default stroke:#688499,stroke-width:1.5px

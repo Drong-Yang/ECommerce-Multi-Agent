@@ -68,7 +68,7 @@ async function checked(response) {
     await page.getByLabel('密码', { exact: true }).fill(credentials.password);
     await page.getByRole('button', { name: '登录', exact: true }).click();
     await page.getByRole('heading', { name: '商品与售后咨询' }).waitFor();
-    await page.locator('.fusion-nav nav button').nth(2).click();
+    await page.locator('.fusion-nav nav button').filter({ hasText: '内容资产' }).click();
     const assetCard = page.locator('#asset-' + asset.asset_id);
     await assetCard.getByText('可参与咨询匹配', { exact: true }).waitFor();
     await page.screenshot({ path: path.join(out, 'asset-reuse-conditions.png'), fullPage: true });

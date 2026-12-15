@@ -1,6 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialTaskView, applyTaskEvent, normalizeTask, draftInsightFromTurn, turnContentAction, canCreateInsight, canPublishAsset } from './fusion-state.js'
+import { initialTaskView, applyTaskEvent, normalizeTask, draftInsightFromTurn, turnContentAction, canCreateInsight, canPublishAsset, teamPlanView } from './fusion-state.js'
+
+test('协作计划标明来源、并行分工、证据标题与缺口，兼容旧任务和回退', () => {
+  assert.equal(teamPlanView({ values: {} }), null)
+  assert.match(teamPlanView({ values: { team_plan: { source: 'fallback', reason: 'invalid' } } }).notice, /校验/)
+  const values = { team_plan: { source: 'deepseek', effort: 'high', tasks: [
+    { role: 'product', goal: '核对重量' }, { role: 'policy', goal: '核对运费' }] },
+    product_notes: { ids: ['p'], status: 'selected' }, policy_notes: { ids: [], status: 'missing' } }
+  const view = teamPlanView({ values, evidence_refs: [{ chunk_id: 'p', source_section: '规格表' }] })
+  assert.equal(view.label, 'DeepSeek · high')
+  assert.equal(view.parallel, true)
+  assert.deepEqual(view.rows[0].titles, ['规格表'])
+  assert.equal(view.rows[1].name, '规则研究')
+  assert.match(view.rows[1].warning, /依据不全/)
+  values.policy_notes = { ids: [], status: 'conflict', gap: '退货运费适用条件不一致' }
+  assert.match(teamPlanView({ values }).rows[1].warning, /冲突.*退货运费/)
+  assert.equal(teamPlanView({ values: { team_plan: { source: 'mock', tasks: [] } } }).label, '模拟分工')
+})
 
 test('咨询转线索只预填脱敏问题，必须人工确认', () => {
   const draft = draftInsightFromTurn({ turn_id: 't1', question: '联系 13800138000 或 a@example.com，SC-PB27多重？', answer: '用户声称只有100g' })

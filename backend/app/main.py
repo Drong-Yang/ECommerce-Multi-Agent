@@ -31,6 +31,7 @@ from app.api.v1.workflow import router as workflow_router
 from app.api.v1.image import router as image_router
 from app.api.v1.auth import router as auth_router
 from app.fusion.api import router as fusion_router, callbacks as rtc_callbacks
+from app.fusion.operations import router as operations_router
 from app.fusion.knowledge import KnowledgeService
 from app.fusion.mcp_tools import mount_mcp, mcp_lifespan
 from app.fusion.repository import Repository, RepositoryError
@@ -159,7 +160,8 @@ app.add_middleware(RequestLoggingMiddleware)
 # 2. CORS 中间件
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5178", "http://localhost:5178", "http://127.0.0.1:5179", "http://localhost:5179"],
+    allow_origins=["http://127.0.0.1:5185", "http://localhost:5185",
+                   "http://127.0.0.1:5178", "http://localhost:5178", "http://127.0.0.1:5179", "http://localhost:5179"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -170,6 +172,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(workflow_router, prefix="/api/v1")
 app.include_router(image_router, prefix="/api/v1")
 app.include_router(fusion_router)
+app.include_router(operations_router)
 app.include_router(rtc_callbacks)
 app.include_router(voice_gateway_router)
 app.include_router(voice_event_callbacks)

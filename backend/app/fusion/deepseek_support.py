@@ -50,11 +50,12 @@ class DeepSeekUnavailable(RuntimeError):
     """A missing configuration or unusable reply with no provider details."""
 
 
-def _configuration():
+def _configuration(effort=None):
     mock = os.getenv('MOCK_MODE', os.getenv('FUSION_MOCK_MODE', 'true')).strip().lower()
     key = os.getenv('DEEPSEEK_API_KEY', '').strip()
     model = os.getenv('DEEPSEEK_MODEL', 'deepseek-flash').strip()
-    effort = os.getenv('DEEPSEEK_REASONING_EFFORT', 'low').strip().lower()
+    if effort is None:
+        effort = os.getenv('DEEPSEEK_REASONING_EFFORT', 'low').strip().lower()
     if mock != 'false' or not key or model != 'deepseek-flash' or effort not in ('low', 'high', 'max'):
         return None
     return key, model, effort
@@ -70,9 +71,9 @@ def _redact(text):
     return _DELIVERY_FIELD.sub(r'\1 [DELIVERY_REDACTED]', text)
 
 
-async def _completed_text(key, payload, *, deadline):
+async def _completed_text(key, payload, *, deadline, read_timeout=15):
     try:
-        async with asyncio.timeout(deadline), httpx.AsyncClient(timeout=httpx.Timeout(15, connect=5), trust_env=False) as client:
+        async with asyncio.timeout(deadline), httpx.AsyncClient(timeout=httpx.Timeout(read_timeout, connect=5), trust_env=False) as client:
             response = await client.post(_ENDPOINT, headers={'Authorization': f'Bearer {key}'}, json=payload)
             response.raise_for_status()
             choice = response.json()['choices'][0]
@@ -82,6 +83,34 @@ async def _completed_text(key, payload, *, deadline):
         return final
     except (httpx.HTTPError, TimeoutError, IndexError, KeyError, TypeError, ValueError):
         raise DeepSeekUnavailable(_UNAVAILABLE) from None
+
+
+async def operations_json(system: str, data: dict, *, effort: str, max_tokens: int) -> str:
+    """Use the existing DeepSeek account, independently of customer chat latency settings."""
+    settings = _configuration(effort)
+    if not settings:
+        raise DeepSeekUnavailable(_UNAVAILABLE)
+    key, model, _ = settings
+
+    def clean(value):
+        if isinstance(value, str):
+            return _redact(value.replace(key, '[SECRET_REDACTED]'))
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        return value
+
+    payload = {
+        'model': model, 'thinking': {'type': 'enabled'}, 'reasoning_effort': effort,
+        'response_format': {'type': 'json_object'}, 'max_tokens': max_tokens, 'stream': False,
+        'messages': [{'role': 'system', 'content': system},
+                     {'role': 'user', 'content': json.dumps(clean(data), ensure_ascii=False)}],
+    }
+    final = await _completed_text(key, payload, deadline=90, read_timeout=90)
+    if len(final) > 6000 or _THOUGHT_TAG.search(final) or key in final:
+        raise DeepSeekUnavailable(_UNAVAILABLE)
+    return final
 
 
 async def answer_knowledge_gap(question: str, previous: Sequence[Mapping] = ()) -> str:

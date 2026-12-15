@@ -539,6 +539,7 @@ import {
 import { lineDiff } from './version-diff.js'
 
 // ============== 认证状态 ==============
+const props = defineProps({ initialThread: String })
 const isLoggedIn = ref(false)
 const isLoginMode = ref(true)
 const authLoading = ref(false)
@@ -610,9 +611,10 @@ function onAuthLogout() {
   currentUsername.value = ''
 }
 
-onMounted(() => {
-  checkAuth()
+onMounted(async () => {
   window.addEventListener('auth:logout', onAuthLogout)
+  await checkAuth()
+  if (isLoggedIn.value && props.initialThread) await handleSwitchThread(props.initialThread)
 })
 
 onUnmounted(() => {

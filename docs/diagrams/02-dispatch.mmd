@@ -1,0 +1,24 @@
+flowchart TB
+    A["汇总耳机退货咨询 · 输出 Wiki 和 FAQ"]:::plan --> B["DeepSeek 拆分任务与提取关键词"]:::work
+    B --> C[("本人最近 50 个会话")]:::data
+    C --> D["本地筛选 · 归并相同问法 · 统计频次"]:::data
+    D --> E{"有合适来源？"}:::gate
+    E -->|没有| F["补充咨询后重新规划"]:::human
+    E -->|有| G["运营选定来源 · 确认执行"]:::human
+    G --> H[("共享线索 · 咨询轮次与资料引用")]:::data
+    H --> I["售后 Wiki 任务"]:::work
+    H --> J["消费者 FAQ 任务"]:::work
+    I -->|资料不足| K["补充独立来源"]:::human
+    K --> L["生成可审核草稿"]:::work
+    I -->|来源可核实| L
+    J --> M["分派研究 · 准备选题"]:::work
+    L --> N["人工核对 Wiki"]:::human
+    M --> O["人工选题 · 写作校验后审稿"]:::human
+    N -.-> P["父计划按子任务 ID 查询进度"]:::plan
+    O -.-> P
+    classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
+    classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
+    classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
+    linkStyle default stroke:#688499,stroke-width:1.5px

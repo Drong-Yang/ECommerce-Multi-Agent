@@ -13,7 +13,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="http://127.0.0.1:8010")
+    parser.add_argument("--url", default="http://127.0.0.1:8015")
     parser.add_argument("--username", required=True, help="使用已注册的工作台账号")
     commands = parser.add_subparsers(dest="command", required=True)
     search = commands.add_parser("search", help="搜索商品和政策原始资料")

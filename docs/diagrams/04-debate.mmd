@@ -1,0 +1,25 @@
+flowchart TB
+    A["明确主推需求 · 2 至 4 个候选型号"]:::plan --> B[("同一快照 · 核实全部候选资料")]:::data
+    B --> C["商品专家"]:::work
+    B --> D["用户需求分析师"]:::work
+    B --> E["运营策略专家"]:::work
+    B -.->|涉及规则| F["规则专家"]:::work
+    C --> G["首轮独立提交 · 型号、理由、引用"]:::data
+    D --> G
+    E --> G
+    F --> G
+    G --> H{"一致推荐？"}:::gate
+    H -->|有分歧或弃权| I["共享首轮观点 · 第二轮独立复议"]:::work
+    I --> J{"复议一致？"}:::gate
+    H -->|评议无效| K["保留异议 · 等待人工裁决"]:::human
+    J -->|否| K
+    H -->|是| L["记录一致推荐"]:::work
+    J -->|是| L
+    L --> M["作为后续方向 · 事实仍独立核验"]:::plan
+    K -->|人工选定型号| M
+    classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
+    classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
+    classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
+    linkStyle default stroke:#688499,stroke-width:1.5px

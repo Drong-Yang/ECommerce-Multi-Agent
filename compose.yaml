@@ -1,4 +1,4 @@
-name: commerce-fusion
+name: commerce-fusion15
 services:
   postgres:
     image: postgres:16
@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private database password in .env}
       POSTGRES_DB: ${POSTGRES_DB:-commerce_fusion}
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:55435:5432"
     volumes:
       - fusion_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -56,8 +56,8 @@ services:
       MINIO_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY:?Set a private MinIO key in .env}
     volumes: [fusion_milvus:/var/lib/milvus]
     ports:
-      - "127.0.0.1:19531:19530"
-      - "127.0.0.1:29091:9091"
+      - "127.0.0.1:19535:19530"
+      - "127.0.0.1:29095:9091"
     depends_on:
       etcd: {condition: service_healthy}
       minio: {condition: service_healthy}

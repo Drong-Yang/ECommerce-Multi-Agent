@@ -197,6 +197,15 @@ class Repository:
                 records.c.kind == kind, records.c.owner_id == owner_id).order_by(
                     records.c.created_at, records.c.id)).mappings()]
 
+    def recent(self, kind: str, owner_id: str, limit: int = 50):
+        _identity(kind, "kind", 64)
+        _identity(owner_id, "owner_id")
+        with self._transaction() as connection:
+            rows = connection.execute(select(records).where(
+                records.c.kind == kind, records.c.owner_id == owner_id
+            ).order_by(records.c.updated_at.desc(), records.c.id.desc()).limit(limit))
+            return [self._record(row) for row in rows.mappings()]
+
     def scan(self, kind: str):
         """Internal startup/runner scan. Never expose through a user API.
 

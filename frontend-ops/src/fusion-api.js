@@ -60,6 +60,10 @@ export function createFusionClient({ tokenProvider = () => globalThis.localStora
   }
   return {
     knowledge: () => request('/knowledge/active'),
+    operations: () => request('/operations'),
+    operation: id => request('/operations/' + encodeURIComponent(id)),
+    previewOperation: (brief, key = operationKey()) => request('/operations', 'POST', { brief }, key),
+    executeOperation: (id, body) => request('/operations/' + encodeURIComponent(id) + '/execute', 'POST', body),
     createSession: () => request('/consultations', 'POST', {}),
     sessions: () => request('/consultations'),
     getSession: id => request('/consultations/' + encodeURIComponent(id)),

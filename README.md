@@ -1,164 +1,266 @@
-# 多Agent运营协同平台
+# 电商多智能体协同运营平台
 
-项目演示视频 · [Bilibili](https://www.bilibili.com/video/BV1vEyHz1EPn/?share_source=copy_web&vd_source=1a998e24487e6f6983718867679d73a7) · [飞书](https://my.feishu.cn/wiki/KJ42wpvOtiqWuYkqjmkc1hFcnue?from=from_copylink)
+**一个工作台，把客服咨询转成有来源、可审核、能复用的运营内容。**
 
-## 项目简介
+[快速启动](#快速启动) · [演示三个场景](#演示三个场景) · [系统架构](#系统架构) · [模型与部署](#模型与部署) · [测试与评估](#测试与评估) · [技术说明](docs/多智能体协同技术说明.md)
 
-面向电商运营，把客服咨询、证据约束的图文创作、人工审核和知识复用接到同一工作台。客服遇到知识缺口时，可用 DeepSeek 先提供通用建议。运营再把有复用价值的售后咨询转为 Wiki 任务，补充依据、审核并发布。相同问题再次明确命中已审问法时，客服直接发送标准回复，跳过本轮向量检索和回答模型。
+> 面向经常出差的商务人士，在 SC-PB10 和 SC-PB27 中选一款主推。按照结论撰写选购指南，并为消费者整理退货运费 FAQ。
 
-**技术栈** · FastAPI · LangGraph · MCP · PostgreSQL · Milvus · Vue 3 · React · DeepSeek · 火山引擎 Ark / RTC
+这条需求会产生三个任务。专家先从商品、用户和运营三个角度给出推荐。确定主推型号后，内容团队分别准备选购指南和 FAQ。运营人员可以在执行前核对分工，在意见不一致时裁决，在发布前检查原始依据。
 
-![客服试聊引用商品规格原文并展示对应资料](docs/images/01-catalog-rag.png)
+![DeepSeek high 将一条运营需求拆成多方评议、消费者 FAQ 和商品文章](docs/images/07-supervisor.png)
 
-## 项目亮点｜从 DeepSeek 补答到售后 Wiki
+*本图来自 DeepSeek `high` 对合成需求的实际规划，停在确认执行前。下文三个场景使用模拟生成和本地样例检索，可在没有模型密钥的环境中复现。*
 
-1. **客服先回应知识缺口。** 真实模式下，普通咨询缺少可靠资料时，客服可调用 DeepSeek 给出通用解释或排查步骤。工作台显示「DeepSeek 辅助 · 未经资料核验」。商品规格、商家政策和订单状态仍须通过对应资料或平台核验。
-2. **运营 Agent 根据补充资料整理 Wiki。** 对适合沉淀的售后问题，运营人员点击「转为售后 Wiki 任务」。原回答保留为待核验线索，草稿依据另行核对的手册、公告或其他可靠资料生成。运营 Agent 预填标准问题、同义问法、适用范围、标准回复与处理步骤。
-3. **人工审核发布后，客服直接复用。** 运营人员核对资料和措辞，批准草稿，再到「内容资产」发布。当前账号和知识快照下，标准问题或审核过的别名唯一命中时，客服直接返回审定回复并展示出处。 [审核与发布流程](docs/SUPPORT_WIKI.md)
+**技术栈**　Python 3.13 · FastAPI · LangGraph · PostgreSQL · Milvus · MCP · Vue 3 · React · DeepSeek · 火山方舟 Ark / RTC
 
-例如，遇到知识库尚未覆盖的固件故障，DeepSeek 可先给顾客通用排查步骤。运营核对对应型号的官方手册或更新公告后，可把适用版本、操作步骤和升级条件整理为正式售后条目。
+早期版本的客服、Wiki 与图文演示可见 [Bilibili](https://www.bilibili.com/video/BV1vEyHz1EPn/) 和 [飞书](https://my.feishu.cn/wiki/KJ42wpvOtiqWuYkqjmkc1hFcnue)。新版「运营协同」的操作见下文。
 
-## 四个模块
+## 快速启动
 
-- **客服试聊**提供文字与实时语音咨询。可核对的商品规格和常见退货条件直接引用当前资料。其他问题可使用已发布的售后 Wiki、原始资料检索或 DeepSeek 辅助答复，界面显示回答路径与可用来源。
-- **内容任务**从单轮咨询提取运营线索。支持证据约束的图文和 FAQ 创作，也支持生成售后 Wiki 草稿，预填标准问题、同义问法、适用范围、标准回复及处理步骤。运营可修改草稿，一键批准审定版本。
-- **内容资产**保留审核正文、出处与版本。运营可发布、修订或撤回 FAQ 和 Wiki，也可从资产页发起一次客服验证。
-- **自由创作**提供独立的选题、撰写、修订和配图流程。文本创作可在人工选题及审稿处暂停，配图使用可配置的火山方舟图像生成服务。
-
-## 演示
-
-### 1. 从咨询到审核
-
-在客服回答下点击「转为内容任务」，选择「售后 Wiki」。系统用选定资料预填待审草稿，运营核对并修改后点击「批准 Wiki 草稿」。
-
-![运营核对售后 Wiki 的预填字段并批准草稿](docs/images/02-wiki-review.png)
-
-### 2. 发布审核版本
-
-批准后在「内容资产」查看标准回复和来源，点击发布。后续复用的是发布版本中人工审定的标准回复。
-
-![内容资产显示已发布的售后 Wiki、标准回复和引用资料](docs/images/03-wiki-published.png)
-
-### 3. 客服复问命中 Wiki
-
-点击资产里的「去客服验证」，发送预填的问题。标准问题或已审核别名明确命中时，客服提示「直接复用售后 Wiki · 跳过回答模型」。点击「查看本轮 Wiki 条目」可回到上一步的已发布资产。
-
-![客服复问命中售后 Wiki 并提供查看本轮条目的入口](docs/images/04-wiki-reuse.png)
-
-<details>
-<summary>自由创作与图文成果</summary>
-
-![自由创作生成的文章和配图](docs/images/05-creative-studio.png)
-
-</details>
-
-<details>
-<summary>实时语音与通话字幕</summary>
-
-文字和实时语音共用客服知识与回答规则。通话完成的咨询可在同一账号下查看，并进入内容任务流程。
-
-![实时语音客服通话中的用户和助手字幕](docs/images/06-rtc-subtitles.png)
-
-</details>
-
-## 处理与存储
-
-```mermaid
-flowchart LR
-    A["文字 / RTC 咨询"] --> B["客服 Agent"]
-    B -->|已有资料| C["原文摘引或 Milvus 检索回答"]
-    B -->|普通知识缺口| J["DeepSeek 通用补答，待核验"]
-    C --> D["运营人员选择一轮售后咨询"]
-    J --> D
-    D --> E["补充可核验资料"]
-    E --> F["运营 Agent 生成 Wiki 草稿"]
-    F --> G["人工审核并发布版本"]
-    B -->|已审问法唯一命中| H["发送售后 Wiki 审定回复"]
-    G -->|供后续咨询匹配| H
-```
-
-- **客服 Agent**按问题选择售后规则、商品原文、已审 Wiki、检索生成或 DeepSeek 补答。实时订单操作、安全事件和客服身份等场景由应用内规则处理。
-- **内容 Agent**用 LangGraph 串联创作、事实检查与人工审核。检查覆盖 SKU、数值和单位、明确的政策条件及引用。PostgreSQL 持久化审批状态、创作检查点和幂等操作，支持刷新后继续审稿。
-- **知识资产**由 PostgreSQL 保存结构化 Wiki、来源、审核版本和发布状态。Milvus 索引原始资料，用于召回与溯源。撤回条目或切换知识快照后，回答链路会排除失效版本。 [售后 Wiki 的回答顺序与发布规则](docs/SUPPORT_WIKI.md)
-
-文字和语音共用回答逻辑，会话记录各自保存。客服根据当前会话和已有的关联记录处理「这两款」「第二款」等指代。售后咨询可沿用已明确的购买对象，或根据用户的明确指代查找商品。选购条件不明确时，客服按用途给出可核验的候选，或先确认偏好。
-
-## 本地运行
-
-以下命令从仓库根目录执行，依赖 Python 3.13、uv、Node.js 24 和运行 Linux 容器的 Docker Desktop。
+本仓库提供 Windows PowerShell 启停脚本。准备好 **Python 3.13、uv、Node.js 24 和 Docker Desktop**，等待 Docker 的 Linux 容器引擎就绪。以下命令从仓库根目录执行。
 
 ```powershell
-cd backend
+Push-Location backend
 uv sync --frozen
-cd ..\frontend-ops
-npm ci
-cd ..
+Pop-Location
+
+Push-Location frontend-ops
+npm.cmd ci
+Pop-Location
+
 .\start.cmd -SkipVoice
 ```
 
-打开 [工作台](http://127.0.0.1:5178) 并自行注册。启动脚本生成本地数据库密码和应用密钥，使用 PostgreSQL、演示资料字面检索和模拟模型，可以体验文字与内容审核主流程。演示模式的语音卡片会显示真实语音的启动方法。[本地 API 文档](http://127.0.0.1:8010/docs)
+1. 首次启动会生成本机配置并启动 PostgreSQL。模拟模式使用仓库自带的商品与售后资料，无需配置云服务。
+2. 等待 [健康检查](http://127.0.0.1:8015/health) 返回 `healthy`，打开 [运营工作台](http://127.0.0.1:5185)，注册并登录。接口可在 [FastAPI 文档](http://127.0.0.1:8015/docs) 查看。
+3. 想直接看多角色讨论，进入「运营协同」，点击「主推决策 → 生成协作计划 → 确认并执行」。这个示例无需先创建咨询。
 
-使用自己的云账号接入真实文本、Embedding、配图和语音。以 [环境变量示例](backend/.env.example) 为参照补充私有配置，保留首次启动生成的数据库和应用密钥。
+切换模式前运行 `.\stop.cmd`。需要一起停止本项目的容器时使用 `.\stop.cmd -StopInfrastructure`，数据卷会保留。若前端能打开但健康检查返回 `503`，请检查 Docker Desktop 是否就绪，并在仓库根目录运行 `docker compose --profile vector ps -a` 查看服务状态。
 
-- **DeepSeek 辅助回答**　启用此功能需要在本地 `backend/.env` 填入自己的 `DEEPSEEK_API_KEY`，并在真实模式下重启后端。密钥只保存在 Git 忽略的本地配置中。演示模式无需配置密钥。 [配置示例](backend/.env.example)
+## 演示三个场景
 
-  ```dotenv
-  DEEPSEEK_API_KEY=
-  DEEPSEEK_MODEL=deepseek-flash
-  DEEPSEEK_REASONING_EFFORT=low
-  ```
-- **Milvus**　初始化本地配置后运行 `docker compose --profile vector up -d --wait`，再从 `backend` 执行 `.\.venv\Scripts\python.exe -m app.fusion.knowledge --sync-milvus`。首次建索引调用真实 Embedding。单独同步索引后，可在启动真实文字服务前设置 `$env:FUSION_ACTIVATE_RETRIEVAL = 'milvus'`，再运行 `.\start.cmd -Live -WithVector -SkipVoice` 激活使用。 [知识快照说明](knowledge/snapshots/README.md)
-- **实时语音**　配置自己的 RTC、语音助手和 ngrok 回调，在 `frontend-voice` 运行 `npm ci` 和 `npm run build`。停掉普通模式后从根目录运行 `.\start-voice.cmd -NgrokExe (Get-Command ngrok).Source -CheckOnly`，预检通过后去掉 `-CheckOnly` 启动。启动检查通过后，在工作台打开语音页并手动拨号。[配置与验收指南](docs/MANUAL_ACCEPTANCE.md)
+### 1. 同一条咨询，生成内部 Wiki 和消费者 FAQ
 
-关闭普通模式用 `.\stop.cmd`，关闭语音模式用 `.\stop-voice.cmd`。追加 `-StopInfrastructure` 可同时停止本工程容器并保留数据库卷。
+先在「客服试聊」问 **耳机拆封后能退吗？** 然后进入「运营协同」，输入以下需求。
 
-## MCP 知识工具
+> 汇总近期耳机拆封退货咨询，整理售后 Wiki 和消费者 FAQ。
 
-工作台后端通过 MCP Streamable HTTP 向独立客服或运营客户端提供工具。客户端先用工作台登录凭证调用 `POST /api/v1/mcp/token`，请求体传入 `{"scope":"knowledge"}`、`{"scope":"operations"}` 或 `{"scope":"maintenance"}`，再用返回的 15 分钟 Bearer 凭证访问对应的 MCP 入口。
+系统在当前账号最近更新的 50 个会话中查找相关提问，合并重复问法并展示频次。选定一条合格咨询后确认执行。两项内容任务共享同一条线索，分别保留自己的进度和审核结果。点击任务可以展开处理，也能返回所属计划。
 
-```mermaid
-flowchart TD
-    client["独立 MCP 客户端"] --> token["工作台登录后领取短期 MCP 令牌"]
-    token --> customer["客服权限"]
-    token --> ops["运营权限"]
-    token --> maintenance["维护权限（账号白名单）"]
-    customer --> search["search_knowledge<br/>返回证据与知识快照 ID"]
-    ops --> search
-    ops --> draft["create_wiki_draft<br/>保存待审 Wiki 草稿"]
-    draft --> review["工作台人工审核后发布"]
-    maintenance --> index["request_reindex<br/>提交 Milvus 重建任务"]
-    index --> activate["后台校验索引就绪与版本后切换快照"]
-    index -.-> status["get_reindex_job<br/>按任务 ID 查询进度"]
+![一条已确认的咨询关联到待审核的 Wiki 草稿和待选题的 FAQ](docs/images/08-handoff.png)
+
+**发布后的区别**　FAQ 可作为客服回答的参考素材。售后 Wiki 的标准问题或已审别名在当前账号、有效快照下唯一命中时，客服直接复用审定答复，跳过本轮向量检索和回答模型。模型辅助回答只能作为线索，制作 Wiki 时还需独立资料。
+
+<details>
+<summary>查看咨询来源、Wiki 审核、发布和客服复问截图</summary>
+
+**核对草稿**　检查引用、适用范围、标准回复和处理步骤。可以修改后再批准。
+
+![售后 Wiki 核对表单与已选依据](docs/images/02-wiki-review.png)
+
+**单独发布**　在「内容资产」确认标准回复与来源，再发布为售后 Wiki。已发布条目可撤回。
+
+![内容资产中的已发布 Wiki 和验证入口](docs/images/03-wiki-published.png)
+
+**再次提问**　点击「去客服验证」，确认问题并发送。命中后可回到对应的 Wiki 版本。
+
+![新会话明确命中已审核的标准答复](docs/images/04-wiki-reuse.png)
+
+</details>
+
+### 2. 有的岗位已经完成，另一个岗位还缺依据
+
+在「运营协同」输入 **SC-PB27的重量、售后运费 FAQ**，确认执行并打开消费者 FAQ。展开「协作分工」，查看商品研究、规则研究和补查记录。
+
+下图中，商品研究员已经找到了重量。规则研究员缺少退货运费依据，监督者只改写了该岗位的检索词。第一次补查新增了两条规则，分别涉及质量问题和无理由退货。完成的商品研究结果得以保留。
+
+![商品与规则两路研究汇合后仅为规则岗位补查两条资料](docs/images/12-replan.png)
+
+补查限定在原知识快照与商品范围内，最多两轮。无新增依据时不重复派发同一岗位。预算用尽、资料仍冲突或服务异常时，工作流暂停，请运营人员核对缺口。继续选题后，正文仍要经过质检、事实校验和人工审核。
+
+<details>
+<summary>查看双路研究、事实检查与人工审稿</summary>
+
+![商品研究和规则研究分别列出依据，下游岗位据此选题和撰写](docs/images/10-research.png)
+
+以单独的商品重量 FAQ 为例，审核页保留正文版本、事实检查结果和退稿入口。
+
+![一条 FAQ 通过关键事实检查后等待人工审核](docs/images/11-review.png)
+
+</details>
+
+### 3. 两票对一票，为什么系统仍然暂停？
+
+在「运营协同」选择 **主推决策**。示例要求为经常出差的商务人士在 SC-PB10 与 SC-PB27 之间做选择。
+
+- 首轮独立评议。商品专家倾向更大容量，用户需求分析师倾向更轻的型号，运营策略专家看重价格。每人都要给出理由和引用。
+- 若意见有效但存在分歧或弃权，各岗位读取上一轮意见，再独立复议一次。涉及登机、退货等规则时增加规则专家。
+- 只有全部有效意见一致且无人弃权才自动形成推荐。图中的两轮都存在异议，因此保留全部意见并等待人工裁决。引用无效或评议失败也转人工处理。
+
+![商品、用户和运营三个角色在两轮评议后仍有分歧，等待人工裁决](docs/images/09-debate.png)
+
+评议仅用于有明确选择意图且包含 **2 至 4 个可识别型号** 的需求。单纯对比参数可以直接走内容流程。推荐结论会作为写作方向传给后续任务，产品参数和政策仍需独立核实。模拟模式用固定取舍规则复现分歧，真实模型也可能首轮达成一致。
+
+## 系统架构
+
+![Vue 与 React 客户端、FastAPI 接口、LangGraph 内容编排、数据存储及模型服务](docs/diagrams/05-system.svg)
+
+| 协作环节 | 执行方式 | 代码入口 |
+| --- | --- | --- |
+| 任务分解 | 全局监督者输出工作流级任务，内容监督者再拆分研究、选题、写作和评审目标 | [全局规划](backend/app/fusion/operation_plan.py) · [内容监督者](backend/app/fusion/supervisor.py) |
+| 角色分配 | 服务端校验角色、数量和候选型号。确认后并发发起独立任务，FAQ 与文章由内容队列逐项推进 | [跨模块调度](backend/app/fusion/operations.py) · [运行器](backend/app/fusion/runtime.py) |
+| 通信与恢复 | 跨模块传递父计划、咨询轮次、线索与子任务 ID。图内分支各自写入研究结果，PostgreSQL 保存检查点 | [内容图](backend/app/fusion/workflow.py) · [持久化](backend/app/fusion/repository.py) |
+| 按需返工 | 仅为缺口岗位重写检索词，按引用 ID 去重，核验快照和来源 | [补查逻辑](backend/app/fusion/replanning.py) · [知识服务](backend/app/fusion/knowledge.py) |
+| 平级讨论 | 同轮独立提交，跨轮交换结构化意见。保留引用、异议和人工决定 | [评议与裁决](backend/app/fusion/debate.py) |
+| 审核与复用 | 核对型号、数值、单位和部分规则条件。已审内容独立发布，可撤回与修订 | [事实检查](backend/app/fusion/facts.py) · [Wiki](backend/app/fusion/support_wiki.py) · [FAQ](backend/app/fusion/faq.py) |
+
+### 四张协作流程图
+
+点击缩略图可查看原图。五张图均保留 [Mermaid 源文件](docs/diagrams/)，详细状态与调用预算见 [多智能体协同技术说明](docs/多智能体协同技术说明.md)。
+
+| 全局调度与内容分工 | 一次咨询产生两项任务 |
+| :---: | :---: |
+| [![多智能体协作总览](docs/diagrams/01-overview.svg)](docs/diagrams/01-overview.svg) | [![咨询到 Wiki 与 FAQ](docs/diagrams/02-dispatch.svg)](docs/diagrams/02-dispatch.svg) |
+| **补查与人工确认** | **平级讨论与裁决** |
+| [![局部重规划](docs/diagrams/03-replanning.svg)](docs/diagrams/03-replanning.svg) | [![专家独立评议与复议](docs/diagrams/04-debate.svg)](docs/diagrams/04-debate.svg) |
+
+### 工作台的五个入口
+
+| 入口 | 可以做什么 |
+| --- | --- |
+| 客服试聊 | 文字或实时语音咨询，查看[商品原文与引用](docs/images/01-catalog-rag.png)，将问题转成线索 |
+| 运营协同 | 预览任务拆解，确认来源，查看各任务进度，参与主推裁决 |
+| 内容任务 | 人工选题、修改与退稿、审核 Wiki、检查事实与版本 |
+| 内容资产 | 发布、修订或撤回 FAQ 与 Wiki，回到客服会话验证复用 |
+| 自由创作 | 独立创作或接收运营计划分派，继续选题、撰写、审稿和配图 |
+
+<details>
+<summary>查看自由创作与实时语音的历史演示截图</summary>
+
+这两张图来自早期版本，导航栏与当前工作台略有差异。
+
+![自由创作的图文与配图](docs/images/05-creative-studio.png)
+
+![实时语音客服与通话字幕](docs/images/06-rtc-subtitles.png)
+
+</details>
+
+## 模型与部署
+
+先运行一次模拟模式生成 `.env` 和 `backend/.env`，再停止服务。参照 [配置示例](backend/.env.example) 将所需字段补充到本机 `backend/.env`，保留已生成的数据库口令和应用密钥。填写真实配置后，模型、向量化、图片和 RTC 服务可能产生费用。请使用允许提交给对应服务的需求和候选资料。
+
+| 能力 | 配置与行为 |
+| --- | --- |
+| 监督者、研究员和评议专家 | 配置 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL=deepseek-flash`。`DEEPSEEK_SUPERVISOR_EFFORT=high`，规划与补查单次输出上限 16,384 tokens，研究与评议为 8,192 |
+| 客服补答 | `DEEPSEEK_REASONING_EFFORT=low` 独立控制客服侧推理强度。没有可靠依据时，辅助回答带有未核验提示 |
+| 内容与 Wiki 生成 | 配置 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。客服的 Ark 生成路径使用 `ARK_API_KEY` 和 `ARK_ENDPOINT_ID` |
+| 向量检索 | 配置 `EMBEDDING_MODEL`、`EMBEDDING_DIMENSIONS` 及向量服务密钥。`EMBEDDING_API_KEY` 未单独配置时沿用 `ARK_API_KEY` |
+| 可选配图与语音 | 图片服务使用 `IMAGE_API_KEY` 和 `IMAGE_MODEL` 等字段。语音需要单独配置 RTC、语音助手和回调 |
+
+### 真实模型与 Milvus
+
+首次建索引时执行以下步骤。同步索引会调用 Embedding 服务。已有匹配索引时，可直接执行最后一条启动命令。
+
+```powershell
+docker compose --profile vector up -d --wait
+Push-Location backend
+.\.venv\Scripts\python.exe -m app.fusion.knowledge --sync-milvus
+Pop-Location
+
+.\start.cmd -Live -WithVector -SkipVoice
 ```
 
-- `/mcp/knowledge/` 提供只读 `search_knowledge`，返回资料引用和知识快照 ID。
-- `/mcp/operations/` 复用 `search_knowledge`，并提供 `create_wiki_draft`，为当前账号已有的售后 Wiki 任务生成待审草稿。草稿可以在工作台继续编辑、审核及发布。
-- `/mcp/maintenance/` 提供 `request_reindex` 与 `get_reindex_job`。要启用该入口，在后端 `.env` 的 `FUSION_MCP_INDEX_OPERATORS` 设置允许运维的工作台账号 UUID，可从 `GET /api/v1/auth/me` 获取。多个账号使用逗号分隔，保存后重启服务。任务只能指向服务端已准备的 Milvus 快照，可能产生 Embedding 调用费用。后台核验索引就绪和当前快照版本后切换，已过期的任务会显示 `superseded`。Wiki 发布与撤回在原业务流程中完成。
+健康检查应返回 `mock=false` 和 `retrieval_mode=milvus`。这表明运行模式及检索配置已切换，外部模型的可用性还需要用具体请求验证。若只需真实模型配合本地检索，可先以模拟模式激活样例快照，停止后运行 `.\start.cmd -Live -SkipVoice`。详见[知识快照与索引](knowledge/snapshots/README.md)。
 
-本地启动后，可用官方 MCP Python SDK 客户端验证检索。草稿示例中的任务 ID 和证据 ID 可在工作台已有 Wiki 任务的接口响应中查看，`--evidence-id` 可重复指定。命令会提示输入工作台密码。
+<details>
+<summary>实时语音、MCP 客户端与端口</summary>
+
+**实时语音**　按[语音指南](docs/MANUAL_ACCEPTANCE.md)准备 RTC 和 ngrok 配置。在 `frontend-voice` 执行 `npm.cmd ci` 和 `npm.cmd run build`。停止文字服务后，从仓库根目录预检，成功后再启动。
+
+```powershell
+.\start-voice.cmd -NgrokExe (Get-Command ngrok).Source -CheckOnly
+.\start-voice.cmd -NgrokExe (Get-Command ngrok).Source
+```
+
+在 [语音模式工作台](http://127.0.0.1:5178) 登录，从客服试聊打开语音渠道并手动拨号。结束时先挂断，再运行 `.\stop-voice.cmd`。
+
+| 服务 | 端口 |
+| --- | --- |
+| 文字工作台 / API | `5185` / `8015` |
+| 语音模式工作台 / 通话页 / API | `5178` / `5179` / `8010` |
+| 语音回调网关 / 本机隧道检查 | `8011` / `4041` |
+| PostgreSQL / Milvus / Milvus 健康检查 | `55435` / `19535` / `29095` |
+
+**MCP 工具**　工作台用户可通过 `POST /api/v1/mcp/token` 领取短期凭证。各入口按权限范围提供工具。
+
+| 入口 | 工具 | 用途 |
+| --- | --- | --- |
+| `/mcp/knowledge/` | `search_knowledge` | 检索证据与快照 ID |
+| `/mcp/operations/` | `search_knowledge`、`create_wiki_draft` | 为本人已有的 Wiki 任务生成待审草稿 |
+| `/mcp/maintenance/` | `request_reindex`、`get_reindex_job` | 指定维护账号提交和查询索引任务 |
 
 ```powershell
 .\backend\.venv\Scripts\python.exe scripts\mcp_client.py --username demo search 'SC-PB27 多重' --sku SC-PB27
-.\backend\.venv\Scripts\python.exe scripts\mcp_client.py --username demo draft 'Wiki任务ID' --evidence-id '任务证据ID'
+.\backend\.venv\Scripts\python.exe scripts\mcp_client.py --username demo draft 'Wiki任务ID' --evidence-id '证据ID'
 ```
 
-原始资料更新时，维护人员可从 `backend` 运行 `.\.venv\Scripts\python.exe -m app.fusion.knowledge --prepare-milvus '本地语料.json'` 注册候选快照。该命令只写本地快照清单。重启后服务会加载新快照，维护客户端可用 `reindex '快照ID' '幂等键'` 提交任务，并用 `job '任务ID'` 查询状态。
+将 `demo` 换成本机账号，按提示输入密码。使用维护入口前，在 `FUSION_MCP_INDEX_OPERATORS` 指定允许运维的账号 UUID 并重启后端。维护任务只能操作已准备的 Milvus 快照，可能产生向量化费用。详见 [MCP 接口](backend/app/fusion/mcp_tools.py) 和[客户端脚本](scripts/mcp_client.py)。
 
-## 测试与实现范围
+</details>
+
+## 测试与评估
+
+| 测试范围 | 最近一次记录 | 验证内容 |
+| --- | --- | --- |
+| 后端回归 | 285 项通过 | 模拟生成、独立 PostgreSQL 测试库，覆盖按岗重试、人工恢复、引用校验、账号隔离和幂等执行 |
+| 原创作流程回归 | 13 项通过 | 选题、写作和评审的原有行为 |
+| 工作台、语音前端与回调网关 | 39 项通过 | 页面状态、版本冲突、前端接口和流式事件。Vue 生产构建通过 |
+| DeepSeek 全局规划 | 8/8 条合成需求通过 | `high` 下核对角色集合及关键目标词 |
+| DeepSeek 补查与评议 | 2 个合成场景修正后通过 | 只有规则岗位补查，以及三位专家对满足预算和重量约束的型号达成一致 |
+
+真实模型结果来自小规模合成用例，不能据此推算线上准确率。首次联测发现研究员会把别的岗位的要点算作自己的缺口，个人重量偏好也会误触发规则专家。分别修订角色提示词和触发条件后，以同样的输入复测。详见[评测过程与边界](docs/多智能体协同技术说明.md)。
+
+**本地回归**　先启动本项目 PostgreSQL。后端脚本会创建或使用本地 `commerce_fusion_test` 测试库，模型采用模拟模式。
 
 ```powershell
 .\backend\.venv\Scripts\python.exe scripts\run_tests.py
 node --test --test-isolation=none frontend-ops/src/*.test.js frontend-voice/src/fusion-voice.test.cjs scripts/callback-gateway.test.cjs
+Push-Location frontend-ops
+npm.cmd run build
+Pop-Location
 ```
 
-已在真实 Milvus 与模型环境验证原文引用、Wiki 草稿审核、发布、复用与撤回；RTC 使用合成音频作为浏览器输入，验证 ASR、下行语音、挂断重连及语音咨询转任务。仓库示例使用虚构商品和政策，演示范围为咨询、创作与内部发布。[验收记录](docs/MANUAL_RESULTS.md)
+<details>
+<summary>可选的付费模型评测与浏览器验收</summary>
 
-## 仓库结构
+以下命令使用已配置的 DeepSeek 服务，发送脚本内置的合成用例。
 
-- [`backend/app/fusion/`](backend/app/fusion/)　咨询、知识快照、事实校验、内容资产及语音适配
-- [`frontend-ops/`](frontend-ops/)　运营工作台与自由创作
-- [`frontend-voice/`](frontend-voice/)　独立构建的 RTC 通话页面
-- [`knowledge/snapshots/`](knowledge/snapshots/)　演示资料及快照说明
-- [`scripts/`](scripts/)　本地配置、服务启停与验收脚本
+```powershell
+.\backend\.venv\Scripts\python.exe scripts\eval_operations.py --live
+.\backend\.venv\Scripts\python.exe scripts\eval_collaboration.py --live
+.\backend\.venv\Scripts\python.exe scripts\eval_supervisor.py --live --effort high
+```
 
-[产品需求](docs/01_PRD_电商运营Agent融合方案.md) · [技术与架构](docs/02_技术与架构_电商运营Agent融合方案.md) · [第三方代码及来源](THIRD_PARTY_NOTICES.md)
+[浏览器验收脚本](scripts/ui_smoke.cjs) 使用 Playwright 和 Edge。请连接独立测试库的模拟服务，确保 `mock=true`、`retrieval_mode=sample`，并设置 `FUSION_API`、`FUSION_WEB` 和对应的前端代理 `FUSION_API_TARGET`。脚本会用测试账号验证发布、复用、撤回、跨模块分派以及窄屏人工裁决。
+
+</details>
+
+## 实现边界
+
+- 当前按单服务进程设计。重启时，未完成的分派会标为中断，运营人员需先核对子任务，避免重复调用外部服务。
+- 研究与评议岗位可以共用同一个模型。系统校验引用、型号和部分事实条件，仍需人工判断理由与语义是否充分。
+- 内置语料为虚构商品和示例规则。「发布」指将审定内容加入当前工作台可用的客服知识，平台不执行真实订单、退款或外部渠道发布。
+
+## 代码与文档
+
+| 目录 | 阅读入口 |
+| --- | --- |
+| [backend/app/fusion](backend/app/fusion/) | [协同接口](backend/app/fusion/operations.py) · [咨询与内容接口](backend/app/fusion/api.py) · [协作测试](backend/tests/test_operations.py) |
+| [frontend-ops](frontend-ops/) | [运营协同面板](frontend-ops/src/OperationsPanel.vue) · [工作台](frontend-ops/src/App.vue) |
+| [frontend-voice](frontend-voice/) | 实时语音通话与字幕 |
+| [knowledge](knowledge/) | [快照说明](knowledge/snapshots/README.md) · [售后 Wiki](docs/SUPPORT_WIKI.md) · [FAQ 复用](docs/FAQ_REUSE_GUIDE.md) |
+| [docs](docs/) | [协同设计与验收](docs/多智能体协同技术说明.md) · [早期产品需求](docs/01_PRD_电商运营Agent融合方案.md) · [初始技术方案](docs/02_技术与架构_电商运营Agent融合方案.md) · [历史验收记录](docs/MANUAL_RESULTS.md) |
+| [scripts](scripts/) | 本地配置、启停、回归测试和模型评测 |
+
+[第三方代码与素材来源](THIRD_PARTY_NOTICES.md)

@@ -17,15 +17,33 @@ try {
     $fusionVite = Join-Path $fusionRoot 'frontend-ops\node_modules\vite\bin\vite.js'
     if (-not (Test-Path -LiteralPath $fusionVite)) { throw '先在 frontend-ops 运行 npm ci。' }
     $fusionRuntime = Join-Path $fusionRoot '.runtime'
+    # Text-only runs use a separate browser origin and API. RTC retains its existing ports.
+    $fusionApiPort = if ($SkipVoice) { 8015 } else { 8010 }
+    $fusionOpsPort = if ($SkipVoice) { 5185 } else { 5178 }
+    $otherApiPort = if ($SkipVoice) { 8010 } else { 8015 }
+    foreach ($listener in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in @($fusionApiPort,$fusionOpsPort,$otherApiPort) })) {
+        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)" -ErrorAction SilentlyContinue
+        $ours = Test-FusionOwnedProcess $owner $fusionRoot
+        if ($listener.LocalPort -eq $otherApiPort) {
+            if ($ours) { throw '请先停止本项目当前运行的模式，再切换文字或语音。' }
+        } elseif (-not $ours) {
+            throw "端口 $($listener.LocalPort) 已被其他程序使用，未接管该服务。"
+        }
+    }
+    $fusionPreviousPort = $env:FUSION_PORT
+    $fusionPreviousTarget = $env:FUSION_API_TARGET
+    $env:FUSION_PORT = "$fusionApiPort"
+    $env:FUSION_API_TARGET = "http://127.0.0.1:$fusionApiPort"
     $fusionMockBefore = $env:MOCK_MODE
     $fusionRetrievalBefore = $env:FUSION_ACTIVATE_RETRIEVAL
     $env:MOCK_MODE = if ($Live) { 'false' } else { 'true' }
     if (-not $Live) { $env:FUSION_ACTIVATE_RETRIEVAL = 'sample' }
+    elseif ($WithVector -and -not $env:FUSION_ACTIVATE_RETRIEVAL) { $env:FUSION_ACTIVATE_RETRIEVAL = 'milvus' }
     $fusionPids = @()
     try {
         $fusionHealthy = $false
         try {
-            $fusionHealth = Get-FusionHealth
+            $fusionHealth = Get-FusionHealth -Uri "http://127.0.0.1:$fusionApiPort/health"
             $fusionHealthy = $fusionHealth.service -eq '电商运营Agent'
         } catch {}
         if ($fusionHealthy -and ($fusionHealth.mock -ne (-not $Live))) {
@@ -35,9 +53,9 @@ try {
             $fusionProcess = Start-Process -FilePath $fusionPython -ArgumentList @('run_server.py') -WorkingDirectory $fusionBackend -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fusionRuntime 'backend-out.log') -RedirectStandardError (Join-Path $fusionRuntime 'backend-error.log')
             $fusionPids += @{name='backend';id=$fusionProcess.Id}
         }
-        $fusionWebOpen = Get-NetTCPConnection -State Listen -LocalPort 5178 -ErrorAction SilentlyContinue
+        $fusionWebOpen = Get-NetTCPConnection -State Listen -LocalPort $fusionOpsPort -ErrorAction SilentlyContinue
         if (-not $fusionWebOpen) {
-            $fusionProcess = Start-Process -FilePath $fusionNode -ArgumentList @($fusionVite,'--host','127.0.0.1','--port','5178','--strictPort') -WorkingDirectory (Join-Path $fusionRoot 'frontend-ops') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fusionRuntime 'frontend-out.log') -RedirectStandardError (Join-Path $fusionRuntime 'frontend-error.log')
+            $fusionProcess = Start-Process -FilePath $fusionNode -ArgumentList @($fusionVite,'--host','127.0.0.1','--port',"$fusionOpsPort",'--strictPort') -WorkingDirectory (Join-Path $fusionRoot 'frontend-ops') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fusionRuntime 'frontend-out.log') -RedirectStandardError (Join-Path $fusionRuntime 'frontend-error.log')
             $fusionPids += @{name='frontend';id=$fusionProcess.Id}
         }
         $fusionVoiceStart = Join-Path $fusionRoot 'frontend-voice\node_modules\@craco\craco\dist\bin\craco.js'
@@ -55,11 +73,13 @@ try {
         }
     } finally {
         $env:MOCK_MODE=$fusionMockBefore
+        $env:FUSION_PORT=$fusionPreviousPort
+        $env:FUSION_API_TARGET=$fusionPreviousTarget
         $env:FUSION_ACTIVATE_RETRIEVAL=$fusionRetrievalBefore
         # Even a partial launch must leave enough ownership information to stop it.
         $fusionPidPath=Join-Path $fusionRuntime 'pids.json'
         $fusionPids += @(Read-FusionProcessRecords $fusionPidPath)
         Save-FusionProcessRecords $fusionPidPath $fusionPids
     }
-    Write-Output '工作台：http://127.0.0.1:5178；API：http://127.0.0.1:8010/docs'
+    Write-Output "工作台 http://127.0.0.1:$fusionOpsPort  API http://127.0.0.1:$fusionApiPort/docs"
 } finally { Pop-Location }

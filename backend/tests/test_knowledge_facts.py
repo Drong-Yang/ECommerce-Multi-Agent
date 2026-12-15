@@ -27,6 +27,30 @@ class KnowledgeContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(source["hash"], source["content_sha256"])
         self.assertTrue(source["chunk_id"])
 
+    async def test_mixed_writing_request_has_product_and_return_evidence(self):
+        query = 'SC-PB27 的尺寸是多少？拆封还能退吗？'
+        result = await self.service.retrieve(query, purpose='writing')
+        refs = result['sources']
+        self.assertTrue(any(s['sku'] == 'SC-PB27' for s in refs))
+        self.assertTrue(any('包装已打开' in s['heading'] for s in refs))
+        self.assertTrue(all(s['knowledge_snapshot_id'] == result['knowledge_snapshot_id'] for s in refs))
+        self.service.fact_bundle(result['knowledge_snapshot_id'], refs)
+        consultation = await self.service.retrieve(query)
+        self.assertFalse(any(s['retrieval_route'] == 'writing_rule' for s in consultation['sources']))
+
+    async def test_comparison_does_not_crowd_out_shipping_rules_or_duplicate_evidence(self):
+        query = '对比 SC-PB10 与 SC-PB27 的容量、重量、尺寸，再写退货条件和运费承担方式。'
+        refs = (await self.service.retrieve(query, purpose='writing'))['sources']
+        self.assertEqual({s['sku'] for s in refs if s['sku']}, {'SC-PB10', 'SC-PB27'})
+        self.assertEqual(len(refs), len({s['chunk_id'] for s in refs}))
+        for text in ['无理由退货的运费', '质量问题退货的运费', '什么是七天无理由退换货']:
+            self.assertTrue(any(text in s['heading'] for s in refs))
+
+    async def test_writing_rule_supplement_cannot_rescue_rejected_sku_or_scope(self):
+        for sku in ('SC-PB999', 'SC-PB27'):
+            result = await self.service.retrieve(sku + ' 拆封还能退吗？', product_scope=['SC-PB20'], purpose='writing')
+            self.assertEqual(result['sources'], [])
+
     async def test_unknown_model_does_not_borrow_a_nearby_product(self):
         result = await self.service.retrieve("SC-PB999多重")
         self.assertEqual(result["retrieval_mode"], "unknown_sku")

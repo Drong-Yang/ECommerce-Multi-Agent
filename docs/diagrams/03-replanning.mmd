@@ -1,0 +1,22 @@
+flowchart TB
+    A["内容监督者 · 读取需求与初始证据"]:::plan -->|按需| B["商品研究员"]:::work
+    A -->|按需| C["规则研究员"]:::work
+    B --> D[("汇合研究结果 · 引用 ID 与缺口")]:::data
+    C --> D
+    D --> E{"依据齐全？"}:::gate
+    E -->|是| F["生成候选选题"]:::work
+    E -->|缺失或冲突| G{"可继续补查？"}:::gate
+    G -->|有| H["仅为缺口岗位改写检索词"]:::plan
+    H --> I["锁定快照和商品范围 · 去重"]:::data
+    I -->|有新增| J["仅重跑获得新证据的岗位"]:::work
+    J --> D
+    I -->|没有新增| G
+    G -->|用尽或服务异常| K["暂停 · 运营核对缺口"]:::human
+    K -->|确认后继续| F
+    F --> L["人工选题 · 写作 · 质检与事实检查"]:::human
+    classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
+    classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
+    classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
+    linkStyle default stroke:#688499,stroke-width:1.5px

@@ -22,10 +22,14 @@ foreach ($fusionManagedPath in @($fusionPidPath,$fusionVoicePidPath)) {
 }
 # A venv launcher can exit before its child. Verify listener identity independently
 # instead of depending on a dead parent PID or terminating an unknown port owner.
-$fusionPorts=@(8010,8011,5178,5179,4041)
+$fusionPorts=@(8015,5185,8010,8011,5178,5179,4041)
+$fusionOwnedPorts=@()
 foreach ($fusionListener in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $fusionPorts })) {
     $fusionProcess=Get-CimInstance Win32_Process -Filter "ProcessId=$($fusionListener.OwningProcess)" -ErrorAction SilentlyContinue
-    if (Test-FusionOwnedProcess $fusionProcess $fusionRoot) { $fusionOwned[[int]$fusionProcess.ProcessId]=$fusionProcess }
+    if (Test-FusionOwnedProcess $fusionProcess $fusionRoot) {
+        $fusionOwned[[int]$fusionProcess.ProcessId]=$fusionProcess
+        $fusionOwnedPorts+=$fusionListener.LocalPort
+    }
 }
 foreach ($fusionProcess in $fusionOwned.Values) {
     $fusionTree=@([int]$fusionProcess.ProcessId)
@@ -39,7 +43,7 @@ foreach ($fusionProcess in $fusionOwned.Values) {
 }
 $fusionDeadline=(Get-Date).AddSeconds(8)
 do {
-    $fusionRemaining=@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $fusionPorts })
+    $fusionRemaining=@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $fusionOwnedPorts })
     if (-not $fusionRemaining.Count) { break }
     Start-Sleep -Milliseconds 300
 } while ((Get-Date) -lt $fusionDeadline)
@@ -56,4 +60,4 @@ if ($StopInfrastructure) {
     try { docker compose --profile vector stop; if ($LASTEXITCODE -ne 0) { throw '本工程容器停止失败。' } } finally { Pop-Location }
 }
 if ($fusionCloudFailed) { throw '本地服务已关闭，云端任务状态仍需核对。' }
-Write-Output '本工程进程已停止；8010/8011/5178/5179/4041 端口已释放，数据库数据卷保留。'
+Write-Output '本工程已识别的进程已停止，数据库数据卷保留。'

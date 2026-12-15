@@ -292,7 +292,7 @@ class TaskInput(Input):
 
 
 class ActionInput(Input):
-    action: Literal['select_topic','reject','approve_text','retry','generate_images']
+    action: Literal['select_topic','reject','approve_text','retry','generate_images','acknowledge_gaps']
     data: dict=Field(default_factory=dict)
     expected_state_version: int=Field(ge=1)
 
@@ -589,8 +589,12 @@ async def consultation_message(session_id:str,body:MessageInput,request:Request,
 @router.post('/insights')
 async def create_insight(body:InsightInput,request:Request,user=Depends(get_current_user),
                          idem:str|None=Header(None,alias='Idempotency-Key')):
+    return await save_confirmed_insight(runtime(request), str(user.id), body, idem)
+
+
+async def save_confirmed_insight(rt, owner, body, idem):
     if not body.confirmed:raise HTTPException(422,'请先确认要保存的脱敏摘要')
-    rt=runtime(request);owner=str(user.id);key_required(idem)
+    key_required(idem)
     def operation(tx):
         session=tx.get(body.session_id,owner,'consultation')
         turn=next((t for t in session['payload']['turns'] if t['turn_id']==body.turn_id),None)
@@ -605,20 +609,30 @@ async def create_insight(body:InsightInput,request:Request,user=Depends(get_curr
 @router.post('/content-tasks',status_code=202)
 async def create_task(body:TaskInput,request:Request,user=Depends(get_current_user),
                       idem:str|None=Header(None,alias='Idempotency-Key')):
-    rt=runtime(request);owner=str(user.id);key_required(idem)
-    replay=await rt.db('lookup_operation',owner,'create_task',idem,body.model_dump())
+    return await submit_task(runtime(request), str(user.id), body, idem)
+
+
+async def submit_task(rt, owner, body, idem, *, parent_id='', expected_sid='', confirmed_topic=''):
+    key_required(idem)
+    request_data = body.model_dump()
+    if parent_id:
+        request_data.update(operation_id=parent_id, confirmed_topic=confirmed_topic)
+    replay=await rt.db('lookup_operation',owner,'create_task',idem,request_data)
     if replay is not None:
         rt.wake()
         return replay
     insight=await rt.db('get',body.insight_id,owner,'insight') if body.insight_id else None
-    topic=sanitize(body.topic_direction or (insight['payload']['summary'] if insight else ''))[:200]
+    # A confirmed brief can contain additional deliverables after the first 200 characters.
+    topic=sanitize(confirmed_topic or body.topic_direction or (insight['payload']['summary'] if insight else ''))
     if not topic:raise HTTPException(422,'需要已确认的咨询线索或内容方向')
     sid=await active_id(rt)
+    if expected_sid and sid != expected_sid:
+        raise Conflict('知识已更新，请重新规划')
     if body.content_type == 'wiki':
         if not insight:
             raise Invalid('售后 Wiki 须来自已确认的咨询线索')
-        return await rt.db('idempotent', owner, 'create_task', idem, body.model_dump(),
-                           lambda tx: create_wiki_task(tx, rt.knowledge, owner, insight, topic, sid))
+        return await rt.db('idempotent', owner, 'create_task', idem, request_data,
+                           lambda tx: create_wiki_task(tx, rt.knowledge, owner, insight, topic[:200], sid, parent_id))
     try:
         result=await rt.knowledge.retrieve(topic,snapshot_id=sid,product_scope=body.product_scope or None,purpose='writing')
     except Exception as exc:
@@ -632,6 +646,7 @@ async def create_task(body:TaskInput,request:Request,user=Depends(get_current_us
                 'session_id':insight['payload']['session_id'] if insight else '',
                 'turn_id':insight['payload']['turn_id'] if insight else ''}
         task=tx.create('task',owner,{'run_id':run_id,'thread_id':'fusion_'+owner+'_'+task_id,
+            **({'operation_id': parent_id} if parent_id else {}),
             'status':'queued','content_type':body.content_type,'topic_direction':topic,
             'content_brief':body.content_brief.model_dump(),'product_scope':scope,
             'knowledge_snapshot_id':sid,'evidence_refs':result['sources'],'fact_bundle':bundle,
@@ -639,11 +654,11 @@ async def create_task(body:TaskInput,request:Request,user=Depends(get_current_us
             record_id=task_id,source_id=body.insight_id)
         tx.create('run',owner,{'task_id':task_id,'action':'start','status':'queued'},record_id=run_id,source_id=task_id)
         return public_task(task)
-    value=await rt.db('idempotent',owner,'create_task',idem,body.model_dump(),operation)
+    value=await rt.db('idempotent',owner,'create_task',idem,request_data,operation)
     rt.wake();return value
 
 
-def create_wiki_task(tx, knowledge, owner, insight, topic, sid):
+def create_wiki_task(tx, knowledge, owner, insight, topic, sid, parent_id=''):
     origin = insight['payload']
     session = tx.get(origin['session_id'], owner, 'consultation')
     turn = next((item for item in session['payload']['turns'] if item['turn_id'] == origin['turn_id']), None)
@@ -656,6 +671,7 @@ def create_wiki_task(tx, knowledge, owner, insight, topic, sid):
         refs = [item for item in origin['evidence_refs'] if item.get('kind') != 'wiki_evidence']
         evidence = knowledge.fact_bundle(sid, refs)['evidence']
     task = tx.create('task', owner, {
+        **({'operation_id': parent_id} if parent_id else {}),
         'content_type':'wiki', 'status':'waiting_human', 'topic_direction':topic, 'knowledge_snapshot_id':sid,
         'source':{'insight_id':insight['id'], 'session_id':origin['session_id'], 'turn_id':origin['turn_id']},
         'source_question':turn['question'], 'source_answer':turn['answer'][:800], 'source_answer_route':turn.get('answer_route'),
@@ -705,7 +721,10 @@ async def task_action(task_id:str,body:ActionInput,request:Request,user=Depends(
         if task['state_version']!=body.expected_state_version:raise Conflict('任务已变化，请刷新后重试')
         if payload['status'] in ('queued','running'):raise Conflict('任务正在执行，请勿重复推进')
         info=payload.get('interrupt_info') or {};resume={}
-        if body.action=='select_topic':
+        if body.action=='acknowledge_gaps':
+            if info.get('action_required') != 'review_research':raise Conflict('当前不是资料核对阶段')
+            resume={'action':'acknowledge_gaps'}
+        elif body.action=='select_topic':
             topic=body.data.get('selected_topic')
             if info.get('action_required')!='select_topic':raise Conflict('当前不是选题阶段')
             if topic not in values.get('generated_topics',[]):raise Invalid('选题不在候选列表中')

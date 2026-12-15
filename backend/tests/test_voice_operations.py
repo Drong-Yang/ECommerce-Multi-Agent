@@ -155,6 +155,19 @@ class VoiceOperationsTests(unittest.IsolatedAsyncioTestCase):
                 'payload': {'status': status, 'RoomId': 'room_'+identity, 'TaskId': 'task_'+identity, 'UserId': 'user'}}
 
 class MilvusStartupRecoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cold_start_query_can_recover_without_replaying_writes(self):
+        from app.fusion.startup import retry_milvus_startup
+        from app.fusion.legacy_rag.milvus_service import MilvusResponseError
+
+        read = AsyncMock(side_effect=[MilvusResponseError('entities/query', 65535), {'ready': True}])
+        write = AsyncMock(side_effect=MilvusResponseError('entities/upsert', 65535))
+        with patch('app.fusion.startup.asyncio.sleep', new=AsyncMock()):
+            self.assertEqual(await retry_milvus_startup(read), {'ready': True})
+            with self.assertRaises(MilvusResponseError):
+                await retry_milvus_startup(write)
+        self.assertEqual(read.await_count, 2)
+        write.assert_awaited_once()
+
     async def test_a_transient_milvus_503_is_retried(self):
         from app.fusion.startup import retry_milvus_startup
         from app.fusion.legacy_rag.milvus_service import MilvusResponseError

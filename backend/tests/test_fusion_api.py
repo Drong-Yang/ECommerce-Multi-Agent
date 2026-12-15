@@ -87,6 +87,113 @@ class FusionAPITests(unittest.TestCase):
         self.assertEqual(r.status_code,202,r.text)
         return self.wait_task(client,task['task_id'],headers)
 
+    def wait_operation(self, client, owner, operation):
+        path = '/api/v1/operations/' + operation['operation_id']
+        for _ in range(230):
+            result = client.get(path, headers=owner)
+            self.assertEqual(result.status_code, 200)
+            if result.json()['status'] != 'running':
+                return result.json()
+            time.sleep(.05)
+        self.fail('operation stalled')
+
+    def test_operations_insight_confirmation_ownership_and_draft(self):
+        with TestClient(app) as client:
+            owner, other = self.login(client), self.login(client)
+            brief = {'brief':'分析最近客户关于耳机拆封退货的咨询，整理一份售后 Wiki 草稿，并撰写一篇面向消费者的 FAQ。'}
+            for user in [owner, other]:
+                sid = self.post(client, '/consultations', user, {}).json()['session_id']
+                self.post(client, '/consultations/'+sid+'/messages', user, {'message':'耳机拆封后能退吗？'})
+            key = uuid.uuid4().hex
+            plan = self.post(client, '/operations', owner, brief, key).json()
+            self.assertEqual(self.post(client, '/operations', owner, brief, key).json(), plan)
+            self.assertEqual(plan['history']['count'], 1)
+            self.assertEqual([s['role'] for s in plan['plan']['tasks']], ['history','wiki','faq'])
+            source = plan['history']['questions'][0]
+            self.assertTrue(source['wiki_eligible'])
+            url = '/operations/' + plan['operation_id']
+            self.assertEqual(client.get('/api/v1'+url, headers=other).status_code, 404)
+            body = {'confirmed':True, 'expected_state_version':1}
+            self.assertEqual(self.post(client, url+'/execute', owner, body).status_code, 422)
+            body.update(turn_id=source['turn_id'])
+            self.assertEqual(self.post(client, url+'/execute', other, body).status_code, 404)
+            self.assertEqual(self.post(client, url+'/execute', owner, body).status_code, 202)
+            self.assertEqual(self.post(client, url+'/execute', owner, body).status_code, 409)
+            result = self.wait_operation(client, owner, plan)
+            self.assertEqual(result['status'], 'dispatched', result)
+            for role in ('wiki','faq'):
+                child = result['children'][role]
+                task = self.wait_task(client, child['task_id'], owner)
+                self.assertEqual(task['operation_id'], plan['operation_id'])
+                self.assertEqual(task['source']['turn_id'], source['turn_id'])
+                self.assertEqual(task['source']['insight_id'], result['insight_id'])
+                if role == 'wiki':
+                    self.assertTrue(task['wiki_draft']['fields'])
+                else:
+                    self.assertEqual(task['interrupt_info']['action_required'],'select_topic')
+            self.assertFalse(client.get('/api/v1/assets',headers=owner).json()['assets'])
+
+    def test_operations_debate_pauses_then_hands_choice_to_article(self):
+        with TestClient(app) as client:
+            owner = self.login(client)
+            brief = {'brief':'面向经常出差的商务人士，应该主推 SC-PB10 还是 SC-PB27？请据此写一篇文章。'}
+            plan = self.post(client,'/operations',owner,brief).json()
+            url = '/operations/'+plan['operation_id']+'/execute'
+            body = {'confirmed':True, 'expected_state_version':1}
+            self.assertEqual(self.post(client,url,owner,body).status_code,202)
+            result = self.wait_operation(client, owner, plan)
+            self.assertEqual(result['status'],'waiting_decision',result)
+            self.assertFalse(result['children'])
+            self.assertEqual(len(result['debate']['rounds']),2)
+            body.update(expected_state_version=result['state_version'], choice='SC-PB05')
+            self.assertEqual(self.post(client,url,owner,body).status_code,422)
+            body.update(choice='SC-PB10')
+            self.assertEqual(self.post(client,url,owner,body).status_code,202)
+            final = self.wait_operation(client, owner, plan)
+            self.assertEqual(final['debate']['resolution'], 'manual')
+            self.assertEqual(final['debate']['rounds'],result['debate']['rounds'])
+            task = self.wait_task(client,final['children']['article']['task_id'],owner)
+            self.assertIn('主推方向 SC-PB10',task['topic_direction'])
+
+    def test_operations_does_not_replay_interrupted_dispatch_or_accept_changed_context(self):
+        with TestClient(app) as client:
+            headers = self.login(client)
+            request = {'brief':'仅汇总近期咨询'}
+            plan = self.post(client,'/operations',headers,request).json()
+            rt = app.state.fusion
+            record = rt.repo.scan('operation')[-1]
+            self.assertEqual(record['id'],plan['operation_id'])
+            data = record['payload']
+            rt.repo.update_cas(record['id'],record['owner_id'],1,{**data,'status':'running'})
+            pending = self.post(client,'/operations',headers,request).json()
+            rt.repo.update_cas(pending['operation_id'],record['owner_id'],1,
+                               {**data,'knowledge_snapshot_id':'old-fixture'})
+            denied = self.post(client,'/operations/'+pending['operation_id']+'/execute',headers,
+                               {'confirmed':True,'expected_state_version':2})
+            self.assertEqual(denied.status_code,409)
+        with TestClient(app) as client:
+            latest = self.wait_operation(client,headers,plan)
+            self.assertEqual(latest['status'],'interrupted')
+            self.assertEqual(latest['children'],{})
+            self.assertEqual(client.get('/api/v1/content-tasks',headers=headers).json()['tasks'],[])
+
+    def test_operations_support_and_creative_threads(self):
+        with TestClient(app) as client:
+            owner = self.login(client)
+            for brief,role in [('客服回答 SC-PB27 多重？','support'), ('自由创作一篇春天的小故事','creative')]:
+                plan = self.post(client,'/operations',owner,{'brief':brief}).json()
+                url = '/operations/'+plan['operation_id']+'/execute'
+                self.assertEqual(self.post(client,url,owner,{'confirmed':True,'expected_state_version':1}).status_code,202)
+                data = self.wait_operation(client, owner, plan)
+                self.assertEqual(data['status'],'dispatched',data)
+                child = data['children'][role]
+                if role == 'support':
+                    self.assertIn('568', child['answer'])
+                    self.assertIn('session_id', child)
+                else:
+                    self.assertIn('thread_id',child)
+                    self.assertNotIn('warning',child)
+
     def test_end_to_end_publish_reuse_revoke_and_ownership(self):
         with TestClient(app) as client:
             owner=self.login(client);other=self.login(client)
@@ -215,6 +322,23 @@ class FusionAPITests(unittest.TestCase):
             self.assertEqual(latest['answer_route'], 'no_evidence')
 
 
+    def test_full_confirmed_summary_reaches_both_research_branches(self):
+        with TestClient(app) as client:
+            owner = self.login(client)
+            session, insight, _ = self.create_bridge(client, owner)
+            summary = 'SC-PB27 重量。' + '请用简短的句子说明。' * 21 + '再写退货运费由谁承担。'
+            longer = self.post(client, '/insights', owner, {
+                'session_id': session, 'turn_id': insight['turn_id'], 'summary': summary, 'confirmed': True,
+            }).json()
+            created = self.post(client, '/content-tasks', owner, {
+                'insight_id': longer['insight_id'], 'content_type': 'article',
+            })
+            self.assertEqual(created.status_code, 202, created.text)
+            task = self.wait_task(client, created.json()['task_id'], owner)
+            self.assertEqual(task['values']['topic_direction'], summary)
+            self.assertIn('product_notes', task['values'])
+            self.assertIn('policy_notes', task['values'])
+
     def test_restart_keeps_review_state_and_duplicate_action_is_one_run(self):
         with TestClient(app) as client:
             owner=self.login(client)
@@ -223,6 +347,8 @@ class FusionAPITests(unittest.TestCase):
             task_id=task['task_id'];version=task['values']['article_versions'][-1]['version_id']
         with TestClient(app) as client:
             state=client.get('/api/v1/content-tasks/'+task_id,headers=owner).json()
+            self.assertEqual(state['values']['team_plan']['source'], 'mock')
+            self.assertEqual(state['values']['product_notes']['ids'], task['values']['product_notes']['ids'])
             self.assertEqual(state['values']['article_versions'][-1]['version_id'],version)
             self.assertEqual(state['interrupt_info']['action_required'],'review')
             key=uuid.uuid4().hex
@@ -233,6 +359,7 @@ class FusionAPITests(unittest.TestCase):
             self.assertEqual(second.status_code,202,second.text)
             self.assertEqual(first.json()['run_id'],second.json()['run_id'])
             updated=self.wait_task(client,task_id,owner)
+            self.assertEqual(updated['values']['team_plan'], state['values']['team_plan'])
             self.assertNotEqual(updated['values']['article_versions'][-1]['version_id'],version)
             self.assertTrue(any(v['source']=='human' and v['parent_version_id']==version
                                 for v in updated['values']['article_versions']))

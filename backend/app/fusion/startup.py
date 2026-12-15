@@ -38,7 +38,10 @@ async def retry_milvus_startup(operation, *args):
             try:
                 return await operation(*args)
             except MilvusResponseError as error:
-                if error.code != 503 or attempt == 3:
+                # During a cold start a loaded collection may still reject the first read.
+                # Never replay a write on Milvus' generic 65535 error.
+                retry_query = error.code == 65535 and error.operation == 'entities/query'
+                if (error.code != 503 and not retry_query) or attempt == 3:
                     raise
                 await asyncio.sleep(1 + attempt)
 

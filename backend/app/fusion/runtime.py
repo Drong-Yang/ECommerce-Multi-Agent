@@ -45,6 +45,7 @@ class FusionRuntime:
         self._orphaned_runs={}
         self._snapshot_activation = asyncio.Lock()
         self.wiki_draft_requests = {}
+        self.operation_jobs = set()
         self.last_worker_error=None
         self.index_jobs=KnowledgeIndexJobs(self)
 
@@ -76,8 +77,13 @@ class FusionRuntime:
             await self.db('activate_snapshot',snapshot_id)
         else:
             self.knowledge.activate(active['id'])
-        self.graph=build_fusion_graph(await get_checkpointer())
+        self.graph=build_fusion_graph(await get_checkpointer(), self.knowledge)
         # A crash never automatically repeats an uncertain external generation.
+        for job in await self.db('scan', 'operation'):
+            if job['payload'].get('status') == 'running':
+                await self.db('update_cas', job['id'], job['owner_id'], job['state_version'],
+                              {**job['payload'], 'status':'interrupted',
+                               'error':'调度时服务重启，请先核对子任务，未自动重放'})
         for run in await self.db('scan','run'):
             if run['payload'].get('status') == 'running':
                 payload={**run['payload'],'status':'interrupted','error':'服务已重启，请核对后显式重试'}
@@ -92,6 +98,11 @@ class FusionRuntime:
             await self.index_jobs.start()
 
     async def close(self):
+        jobs = list(self.operation_jobs)
+        for job in jobs:
+            job.cancel()
+        if jobs:
+            await asyncio.gather(*jobs, return_exceptions=True)
         await self.index_jobs.close()
         if self._worker:
             self._worker.cancel()
@@ -208,6 +219,7 @@ class FusionRuntime:
                         snapshot_id=payload['knowledge_snapshot_id'],evidence=payload['evidence_refs'],
                         fact_bundle=payload['fact_bundle'],content_brief=payload['content_brief'],
                         insight_id=payload.get('source',{}).get('insight_id',''))
+                    graph_input['product_scope'] = payload.get('product_scope', [])
                 elif run['payload']['action']=='retry':graph_input=None
                 else:graph_input=Command(resume=run['payload']['resume'])
                 async for event in self.graph.astream_events(graph_input,cfg,version='v2'):
@@ -228,6 +240,8 @@ class FusionRuntime:
                 info=extract_interrupt_info(snapshot)
                 status='waiting_human' if info else 'text_approved' if values.get('status')=='text_approved' else 'completed'
                 payload.update(values=values,interrupt_info=info,status=status)
+                if values.get('replan_log'):
+                    payload.update(evidence_refs=values['evidence_refs'], fact_bundle=values['fact_bundle'])
                 versions=values.get('article_versions',[])
                 if versions:
                     latest=versions[-1]

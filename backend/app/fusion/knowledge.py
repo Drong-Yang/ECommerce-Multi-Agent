@@ -25,6 +25,27 @@ def digest(value) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _writing_rules(query, chunks):
+    """Keep return conditions available when exact SKU matches fill the search results."""
+    from .support_answers import answer_return_eligibility, answer_return_freight
+
+    if not re.search(r'退货|退换|无理由|能退|可退|退吗|退不退|退回', query):
+        return []
+    rules = []
+    if re.search(r'拆封|开封|拆包|打开包装|退货条件|能退|退吗|退不退', query):
+        _, eligibility = answer_return_eligibility(query, chunks, ask_status=False)
+        rules.extend(eligibility)
+    if re.search(r'无理由|退货条件|七天|7天', query):
+        general = next((c for c in chunks if c['kind'] == 'rule' and not c.get('sku')
+                        and '什么是七天无理由退换货' in c['heading']), None)
+        if general:
+            rules.append(general)
+    if re.search(r'运费|邮费|寄回费用', query):
+        _, freight = answer_return_freight(chunks)
+        rules.extend(freight)
+    return rules
+
+
 class KnowledgeService:
     def __init__(self, snapshots_dir=None, mode=None):
         self.config = Config()
@@ -279,6 +300,13 @@ class KnowledgeService:
         if out_of_scope and not any(s["kind"] == "product" for s in sources):
             sources = []
             result["retrieval_mode"] = "out_of_scope"
+        if purpose == "writing" and sources:
+            # Only supplement a successful, scoped search from the same immutable snapshot.
+            unique = {s["chunk_id"]: s for s in sources}
+            for rule in _writing_rules(query, snapshot["corpus"]["chunks"]):
+                if rule["id"] not in unique:
+                    unique[rule["id"]] = self._source(rule, snapshot["knowledge_snapshot_id"], "writing_rule")
+            sources = list(unique.values())
         context = "\n\n".join("[来源：" + s["source"] + "；章节：" + s["heading"] + "]\n" + s["content"] for s in sources)
         return {**result, "sources": sources, "context": context, "retrieved_context": context,
                 "knowledge_snapshot_id": snapshot["knowledge_snapshot_id"], "purpose": purpose,

@@ -37,6 +37,21 @@ test('请求包含Bearer与固定幂等键，不将Token放入URL', async () => 
   assert.equal(JSON.parse(requests[0].options.body).confirmed, true)
 })
 
+test('运营协同将预览与确认执行分开，并携带原计划版本和裁决', async () => {
+  const sent = []
+  const client = createFusionClient({ tokenProvider: () => 'demo', fetchImpl: async (url, options) => {
+    sent.push([url, options.headers['Idempotency-Key'], JSON.parse(options.body)])
+    return Response.json({})
+  } })
+  await client.previewOperation('主推哪个型号', 'preview1')
+  const confirm = { expected_state_version: 3, confirmed: true, choice: 'SC-PB10' }
+  await client.executeOperation('t1', confirm)
+  assert.deepEqual(sent, [
+    ['/api/v1/operations', 'preview1', {brief: '主推哪个型号'}],
+    ['/api/v1/operations/t1/execute', undefined, confirm]
+  ])
+})
+
 test('409状态冲突保留错误信息，调用方可刷新而非盲目重试', async () => {
   const client = createFusionClient({ tokenProvider: () => '', fetchImpl: async () => Response.json({ detail: '任务版本已改变' }, { status: 409 }) })
   await assert.rejects(client.actOnTask('a', { action: 'approve_text', expected_state_version: 2 }, 'op-2'), error => error.status === 409 && /任务版本已改变/.test(error.message))

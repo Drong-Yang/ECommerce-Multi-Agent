@@ -12,6 +12,26 @@ export function normalizeTask(task = {}) {
 
 export function initialTaskView(id) { return { ...normalizeTask({ task_id: id, state_version: 0 }), seen: [] } }
 
+const roleNames = { product: '商品研究', policy: '规则研究', editor: '选题策划', writer: '内容撰写', reviewer: '质量评审' }
+
+export function teamPlanView(task) {
+  const plan = task?.values?.team_plan
+  if (!plan) return null
+  if (plan.source === 'fallback') {
+    return { notice: (plan.reason === 'invalid' ? '分工计划未通过校验' : '监督者暂不可用') + '，已沿用原有选题、创作和审核流程。' }
+  }
+  const sources = new Map((task.evidence_refs || []).map(s => [s.chunk_id, s.source_section || s.heading || s.chunk_id]))
+  const rows = plan.tasks.map(({ role, goal }) => {
+    const notes = task.values[role + '_notes']
+    const titles = (notes?.ids || []).map(id => sources.get(id)).filter(Boolean)
+    const issue = { missing: '依据不全，请人工核对', conflict: '资料存在冲突，请核对适用条件', unavailable: '资料筛选失败，请核对原文' }[notes?.status]
+    const warning = issue && (notes.gap ? issue + ' · ' + notes.gap : issue)
+    return { name: roleNames[role], goal, titles, warning }
+  })
+  return { label: plan.source === 'mock' ? '模拟分工' : 'DeepSeek · ' + plan.effort,
+    parallel: plan.tasks.some(t => t.role === 'product') && plan.tasks.some(t => t.role === 'policy'), rows }
+}
+
 export function applyTaskEvent(view, event) {
   const payload = event.payload ?? event.data ?? {}
   if ((event.task_id || payload.task_id) && (event.task_id || payload.task_id) !== view.task_id) return view

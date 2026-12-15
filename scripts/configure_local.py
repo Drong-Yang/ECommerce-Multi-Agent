@@ -15,9 +15,9 @@ else:
 backend_env=ROOT/'backend'/'.env'
 if not backend_env.exists():
     backend_env.write_text(f'APP_NAME=电商运营Agent\nDEBUG=false\nMOCK_MODE=true\nKB_MODE=sample\n'
-        f'DATABASE_URL=postgresql+asyncpg://fusion:{pw}@127.0.0.1:55432/commerce_fusion\n'
-        f'POSTGRES_URI=postgresql://fusion:{pw}@127.0.0.1:55432/commerce_fusion\n'
+        f'DATABASE_URL=postgresql+asyncpg://fusion:{pw}@127.0.0.1:55435/commerce_fusion\n'
+        f'POSTGRES_URI=postgresql://fusion:{pw}@127.0.0.1:55435/commerce_fusion\n'
         f'JWT_SECRET_KEY={secrets.token_urlsafe(48)}\nFUSION_CALLBACK_SECRET={secrets.token_urlsafe(32)}\n'
-        'LOG_CONSOLE=false\nLOG_LEVEL=WARNING\nMILVUS_URI=http://127.0.0.1:19531\n',encoding='utf-8')
+        'LOG_CONSOLE=false\nLOG_LEVEL=WARNING\nMILVUS_URI=http://127.0.0.1:19535\n',encoding='utf-8')
 (ROOT/'.runtime').mkdir(exist_ok=True)
 print('Local settings ready; existing values were preserved.')
