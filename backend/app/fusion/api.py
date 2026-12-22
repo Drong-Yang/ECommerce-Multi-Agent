@@ -40,7 +40,19 @@ from app.fusion.support_wiki import WikiDraftInput, WikiReview, candidate_questi
 from app.fusion.support_triage import safety_incident_answer
 from app.fusion.wiki_drafts import WikiDraftUnavailable, create_wiki_draft
 
+from . import usage
 router=APIRouter(prefix='/api/v1',tags=['Fusion'])
+
+
+@router.get('/llm/usage')
+async def usage_report(request: Request, trace_id: str | None = None, user=Depends(get_current_user)):
+    from app.services.llm_gateway import EFFORT, MODEL, policy
+    repo, owner = runtime(request).repo, str(user.id)
+    reports = ([await asyncio.to_thread(usage.summary, repo, owner, trace_id)] if trace_id
+               else await asyncio.to_thread(usage.recent, repo, owner))
+    return {'reports': reports, 'model': MODEL, 'mode': mode(), 'token_limit': usage.limit(),
+            'roles': {r: policy(r) for r in EFFORT}}
+
 callbacks=APIRouter(prefix='/callbacks/rtc',tags=['RTC callbacks'])
 _NO_EVIDENCE = '这点我暂时无法从现有资料确认。您可以补充具体型号和想了解的问题，也可以在购买平台联系商家核实。'
 _INTRO = re.compile(
@@ -501,6 +513,13 @@ async def prepare_answer(rt,session,message):
 
 
 async def answer_chunks(rt,session,message):
+    identity = session['id']
+    with usage.scope(getattr(rt, 'repo', None), session['owner_id'], session['payload'].get('operation_id') or identity, identity):
+        async for item in _answer_chunks(rt, session, message):
+            yield item
+
+
+async def _answer_chunks(rt,session,message):
     history,result,selected,context=await prepare_answer(rt,session,message)
     fixed = result.pop('direct_text', None)
     yield {'kind':'evidence','result':result,'faq_asset_ids':[a['id'] for a in selected]}
@@ -508,7 +527,7 @@ async def answer_chunks(rt,session,message):
     if fixed:
         yield {'kind':'text', 'text':fixed}
     else:
-        llm = LLMService(rt.knowledge.config, rt.knowledge.snapshot(result['knowledge_snapshot_id'])['corpus'])
+        llm = LLMService(rt.knowledge.config, rt.knowledge.snapshot(result['knowledge_snapshot_id'])['corpus'], use_gateway=True)
         try:
             async for chunk in llm.chat_stream(history, context):
                 for choice in chunk.get('choices', []):
@@ -516,6 +535,8 @@ async def answer_chunks(rt,session,message):
                     if text:
                         answer += text
                         yield {'kind':'text', 'text':text}
+        except usage.BudgetExceeded:
+            raise
         except Exception:
             failure = '服务暂时不可用，请稍后重试；本次未完成回答。'
             yield {'kind':'text', 'text':failure}
@@ -581,6 +602,8 @@ async def consultation_message(session_id:str,body:MessageInput,request:Request,
                 if item['kind']=='text':yield sse('answer_delta',{'content':item['text']},session_id=session_id)
                 elif item['kind']=='evidence':yield sse('evidence',item['result'],session_id=session_id)
                 else:yield sse('answer_completed',item['turn'],session_id=session_id)
+        except usage.BudgetExceeded as exc:
+            yield sse('run_failed', {'message': str(exc), 'code': 'token_budget'}, session_id=session_id)
         except Exception:
             yield sse('run_failed',{'message':'知识检索不可用，本次未切换模拟模式'},session_id=session_id)
     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
@@ -856,8 +879,9 @@ async def voice_callback(handle:str,request:Request,authorization:str|None=Heade
             async for item in answer_chunks(rt,session,user_messages[-1]['content']):
                 if item['kind']=='text':
                     yield 'data: '+json.dumps({'choices':[{'index':0,'delta':{'content':item['text']}}]},ensure_ascii=False)+'\n\n'
-        except Exception:
-            yield 'data: '+json.dumps({'choices':[{'index':0,'delta':{'content':'资料暂时不可用，请稍后再试。'}}]},ensure_ascii=False)+'\n\n'
+        except Exception as exc:
+            message = str(exc) if isinstance(exc, usage.BudgetExceeded) else '资料暂时不可用，请稍后再试。'
+            yield 'data: '+json.dumps({'choices':[{'index':0,'delta':{'content':message}}]},ensure_ascii=False)+'\n\n'
         yield 'data: '+json.dumps({'choices':[{'index':0,'delta':{},'finish_reason':'stop'}]})+'\n\n'
         yield 'data: [DONE]\n\n'
     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache'})

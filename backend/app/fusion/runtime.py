@@ -1,5 +1,6 @@
 """Persistent single-process worker; clients observe rather than own graph runs."""
 import asyncio
+from . import usage
 import contextlib
 import os
 import uuid
@@ -199,7 +200,12 @@ class FusionRuntime:
             return
         task=await self.db('update_cas',task_id,owner,task['state_version'],
                            {**task['payload'],'status':'running','error':''})
-        payload=task['payload'];cfg={'configurable':{'thread_id':payload['thread_id']}}
+        payload=task['payload']
+        with usage.scope(self.repo, owner, payload.get('operation_id') or task_id, task_id):
+            await self._execute_scoped(run, owner, task_id, task, payload)
+
+    async def _execute_scoped(self, run, owner, task_id, task, payload):
+        cfg={'configurable':{'thread_id':payload['thread_id']}}
         try:
             if run['payload']['action']=='generate_images':
                 from app.graph.nodes.visualizer import extract_visuals_node,generate_images_node
@@ -264,7 +270,11 @@ class FusionRuntime:
             raise
         except Exception as exc:
             # Never put provider payloads, connection strings or raw prompts in responses.
-            payload.update(status='failed',error=f'执行失败（{type(exc).__name__}），可核对配置后重试')
+            cause = exc
+            while cause.__cause__ is not None:
+                cause = cause.__cause__
+            error = str(cause) if isinstance(cause, usage.BudgetExceeded) else f'执行失败（{type(exc).__name__}），可核对配置后重试'
+            payload.update(status='failed',error=error)
             try:
                 snapshot=await self.graph.aget_state(cfg,subgraphs=True)
                 if snapshot.values:payload['values']=dict(snapshot.values)

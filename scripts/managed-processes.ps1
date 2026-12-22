@@ -55,6 +55,7 @@ function Test-FusionOwnedProcess {
     $comparison = [StringComparison]::OrdinalIgnoreCase
     $venv = Join-Path $Root 'backend\.venv\Scripts\python.exe'
     if ($command.IndexOf($venv,$comparison) -ge 0) {
+        if ($command -match '(?:^|\s)run_node\.py\s+(?:knowledge|bridge)(?:\s|$)') { return $true }
         if ($command -match '(?:^|\s)run_server\.py(?:\s|$)' -or $command.IndexOf((Join-Path $Root 'scripts\run_voice_backend.py'),$comparison) -ge 0) { return $true }
         if ($command.Contains('http.server 5179') -and $command.IndexOf((Join-Path $Root 'frontend-voice\build'),$comparison) -ge 0) { return $true }
     }

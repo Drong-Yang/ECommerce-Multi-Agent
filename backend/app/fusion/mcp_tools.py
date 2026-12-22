@@ -110,7 +110,7 @@ def _owner(ctx: Context) -> str:
 class _Endpoint:
     """Stable mount which creates a fresh SDK session manager on each app startup."""
 
-    def __init__(self, app: FastAPI, scope: McpScope):
+    def __init__(self, app: FastAPI, scope: McpScope | Literal["retrieval"]):
         self.app = app
         self.scope = scope
         self.transport = None

@@ -36,6 +36,7 @@ from app.fusion.knowledge import KnowledgeService
 from app.fusion.mcp_tools import mount_mcp, mcp_lifespan
 from app.fusion.repository import Repository, RepositoryError
 from app.fusion.runtime import FusionRuntime
+from app.fusion import usage
 from app.fusion.voice_gateway import router as voice_gateway_router, event_callbacks as voice_event_callbacks
 
 # 初始化日志系统（在导入其他模块之前）
@@ -70,6 +71,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         from sqlalchemy.engine import make_url
         if 'fusion' not in (make_url(settings.database_url).database or '').lower():
             raise RuntimeError('融合工程必须使用名称包含 fusion 的独立数据库')
+        usage.limit()
+        usage.normalized({"input_tokens": 1})
         # 初始化 SQLAlchemy 数据库
         app_logger.info("Initializing database connection...")
         await init_db()
@@ -82,6 +85,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Dedicated database only: never accidentally migrate the original project DB.
         repository = Repository(settings.database_url.replace('postgresql+asyncpg://','postgresql+psycopg://'))
         app.state.fusion = FusionRuntime(repository, KnowledgeService())
+        app.state.fusion.knowledge.remote = os.getenv("FUSION_KNOWLEDGE_MCP") == "1"
         await app.state.fusion.start(os.getenv('FUSION_ACTIVATE_RETRIEVAL', ''))
         
         app_logger.service_started(
@@ -168,6 +172,7 @@ app.add_middleware(
 )
 
 # 注册路由
+app.add_middleware(usage.RequestRepository)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(workflow_router, prefix="/api/v1")
 app.include_router(image_router, prefix="/api/v1")
@@ -214,6 +219,7 @@ async def health_check():
     return {
         "status": "healthy",
         "service": settings.app_name,
+        "knowledge_transport": "mcp" if app.state.fusion.knowledge.remote else "local",
         "retrieval_mode": app.state.fusion.knowledge.snapshot()['retrieval_profile']['mode'],
         "mock": os.getenv("MOCK_MODE", "false").lower() == "true"
     }

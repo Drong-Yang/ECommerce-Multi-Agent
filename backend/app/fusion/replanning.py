@@ -6,6 +6,7 @@ import httpx
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.llm_gateway import policy
 from .deepseek_support import operations_json
 from .facts import SKU_RE
 from .privacy import sanitize
@@ -60,7 +61,7 @@ async def assess(state, knowledge):
         else:
             raw = await operations_json(REPLAN, {'需求': state['topic_direction'], '待查': targets,
                                                  '已查': [x['queries'] for x in log]},
-                                        effort=plan['effort'], max_tokens=PLAN_TOKENS)
+                                        role='replan', effort=policy('replan'), max_tokens=PLAN_TOKENS)
             items = Replan.model_validate_json(raw).queries
             queries = {item.role: sanitize(item.query) for item in items}
             if len(items) != len(queries) or set(queries) != set(pending):

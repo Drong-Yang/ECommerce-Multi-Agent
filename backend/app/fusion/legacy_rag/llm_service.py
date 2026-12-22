@@ -6,7 +6,8 @@ from .rag_service import canonicalize_skus
 
 
 class LLMService:
-    def __init__(self, config=None, corpus_data=None):
+    def __init__(self, config=None, corpus_data=None, *, use_gateway=False):
+        self.use_gateway = use_gateway
         self.settings = config or settings
         self.corpus_data = corpus_data
 
@@ -22,7 +23,8 @@ class LLMService:
             for word in text:
                 yield {'choices': [{'index': 0, 'delta': {'content': word}}]}
             return
-        self.settings.require('ARK_API_KEY', 'ARK_ENDPOINT_ID')
+        if not self.use_gateway:
+            self.settings.require('ARK_API_KEY', 'ARK_ENDPOINT_ID')
         system = ('你是星核数码旗舰店的3C电商语音客服。只依据下面参考资料回答商品规格、购物和售后问题。'
                   '正常咨询时直接回答，不主动提及“演示数据”“演示参数”“演示商品”“演示系统”或“虚构”等背景说明，'
                   '也不要照读参考资料中的数据性质声明。'
@@ -49,25 +51,35 @@ class LLMService:
             'thinking': {'type': 'disabled'}}
         spoken = ''
         finish = 'stop'
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8, connect=5), trust_env=False) as client:
-            async with client.stream('POST', self.settings.ARK_BASE_URL.rstrip('/') + '/chat/completions',
-                                     headers={'Authorization': 'Bearer ' + self.settings.ARK_API_KEY}, json=payload) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line.startswith('data:'):
-                        continue
-                    raw = line[5:].strip()
-                    if raw == '[DONE]':
-                        break
-                    chunk = json.loads(raw)
-                    if chunk.get('error'):
-                        raise RuntimeError('模型返回错误，请检查模型权限和配额')
-                    for choice in chunk.get('choices', []):
-                        spoken += choice.get('delta', {}).get('content') or ''
-                        if choice.get('finish_reason'):
-                            finish = choice['finish_reason']
-                            choice['finish_reason'] = None
-                    yield chunk
+        if self.use_gateway:
+            from app.services.llm_gateway import support_stream
+            from app.fusion.deepseek_support import _redact
+            for item in payload['messages'][1:]:
+                item['content'] = _redact(item['content'])
+            async for chunk in support_stream(payload['messages']):
+                spoken += chunk['choices'][0]['delta']['content']
+                yield chunk
+        else:
+            # Standalone legacy RTC fixtures preserve the original provider protocol.
+            async with httpx.AsyncClient(timeout=httpx.Timeout(8, connect=5), trust_env=False) as client:
+                async with client.stream('POST', self.settings.ARK_BASE_URL.rstrip('/') + '/chat/completions',
+                                         headers={'Authorization': 'Bearer ' + self.settings.ARK_API_KEY}, json=payload) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith('data:'):
+                            continue
+                        raw = line[5:].strip()
+                        if raw == '[DONE]':
+                            break
+                        chunk = json.loads(raw)
+                        if chunk.get('error'):
+                            raise RuntimeError('模型返回错误，请检查模型权限和配额')
+                        for choice in chunk.get('choices', []):
+                            spoken += choice.get('delta', {}).get('content') or ''
+                            if choice.get('finish_reason'):
+                                finish = choice['finish_reason']
+                                choice['finish_reason'] = None
+                        yield chunk
         # Required business qualification is enforced even if the model omits it.
         policy = any(x in retrieval_query(history_messages) for x in
                      ('退货', '退款', '想退', '能退', '无理由', '运费', '发票', '发货', '售后', '纠纷', '协商'))

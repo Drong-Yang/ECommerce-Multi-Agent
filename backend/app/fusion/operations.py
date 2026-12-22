@@ -1,5 +1,7 @@
 """Operator-confirmed cross-workflow scheduling. Child approvals stay in the original workflows."""
 import asyncio
+import uuid
+from weakref import WeakValueDictionary
 import re
 from types import SimpleNamespace
 from typing import Literal
@@ -9,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.v1.workflow import StartWorkflowRequest, get_workflow_state, start_workflow
 from app.dependencies.auth import get_current_user
+from . import usage
 from .api import (InsightInput, TaskInput, active_id, answer_chunks, key_required,
                   runtime, save_confirmed_insight, submit_task)
 from .debate import candidates, deliberate, wants_decision
@@ -25,6 +28,7 @@ router = APIRouter(prefix='/api/v1/operations', tags=['Operations'])
 class Brief(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     brief: str = Field(min_length=2, max_length=600)
+    token_budget: int | None = Field(default=None, ge=1, le=100_000_000, strict=True)
 
 
 class Confirmation(BaseModel):
@@ -65,6 +69,10 @@ def view(record):
             'updated_at':record['updated_at']}
 
 
+# Coalesce duplicate clicks/retries before a paid preview in the single API worker.
+_preview_locks = WeakValueDictionary()
+
+
 @router.post('')
 async def preview(body: Brief, request: Request, user=Depends(get_current_user),
                   idem: str | None = Header(None, alias='Idempotency-Key')):
@@ -72,19 +80,36 @@ async def preview(body: Brief, request: Request, user=Depends(get_current_user),
     brief = _redact(body.brief)
     if not brief or (wants_decision(brief) and len(candidates(brief)) > 4):
         raise Invalid('请输入运营需求，主推讨论最多支持 4 个候选型号')
-    args = (owner, 'operations_preview', key_required(idem), {'brief':brief})
+    params = {'brief': brief}
+    if body.token_budget is not None:
+        if body.token_budget > usage.limit():
+            raise Invalid(f'计划预算不能超过 {usage.limit()} Token')
+        params['token_budget'] = body.token_budget
+    args = (owner, 'operations_preview', key_required(idem), params)
+    async with _preview_locks.setdefault((owner, args[2]), asyncio.Lock()):
+        return await _plan_once(rt, owner, brief, body.token_budget, args)
+
+
+async def _plan_once(rt, owner, brief, cap, args):
     replay = await rt.db('lookup_operation', *args)
     if replay:
         return view(await rt.db('get', replay['operation_id'], owner, 'operation'))
     sid = await active_id(rt)
-    plan = await plan_operation(brief, mock=mode() == 'mock')
-    payload = {'brief':brief, 'plan':plan, 'mode':mode(), 'status':'preview', 'children':{},
+    identity = uuid.uuid4().hex
+    with usage.scope(rt.repo, owner, identity, cap=cap):
+        plan = await plan_operation(brief, mock=mode() == 'mock')
+    payload = {'brief':brief, 'token_budget':cap or usage.limit(), 'plan':plan, 'mode':mode(), 'status':'preview', 'children':{},
                'knowledge_snapshot_id':sid}
     if any(s['role'] == 'history' for s in plan['tasks']):
         sessions = await rt.db('recent', 'consultation', owner)
         payload['history'] = history(sessions, plan['keywords'])
-    saved = await rt.db('idempotent', *args, lambda tx: {
-        'operation_id':tx.create('operation', owner, payload)['id']})
+
+    def save(tx):
+        # Persist the selected cap even when a local plan needed no model call.
+        usage.ensure_budget(tx, owner, identity, payload['token_budget'])
+        return {'operation_id':tx.create('operation', owner, payload, record_id=identity)['id']}
+
+    saved = await rt.db('idempotent', *args, save)
     return view(await rt.db('get', saved['operation_id'], owner, 'operation'))
 
 
@@ -164,6 +189,8 @@ async def launch(rt, owner, parent_id, data, step, insight_id):
                 if item['kind'] == 'done':
                     return {'session_id':session['id'], 'status':'completed',
                             'answer':item['turn']['answer'], 'turn_id':item['turn']['turn_id']}
+        except usage.BudgetExceeded as exc:
+            return {'session_id':session['id'], 'status':'failed', 'warning':str(exc)}
         except Exception:
             return {'session_id':session['id'], 'status':'failed', 'warning':'客服未完成，请打开会话核对'}
         raise Invalid('未完成客服答复')
@@ -190,12 +217,19 @@ async def launch(rt, owner, parent_id, data, step, insight_id):
             try:
                 await create_wiki_draft(rt, owner, task['task_id'], WikiDraftInput(evidence_ids=ids))
                 result['draft_ready'] = True
+            except usage.BudgetExceeded as exc:
+                result['warning'] = str(exc)
             except Exception:
                 result['warning'] = '已创建 Wiki 任务，请打开核对依据或重试草稿'
     return result
 
 
 async def dispatch(rt, row):
+    with usage.scope(rt.repo, row['owner_id'], row['id']):
+        await _dispatch(rt, row)
+
+
+async def _dispatch(rt, row):
     owner, identity, data = row['owner_id'], row['id'], row['payload']
     version = row['state_version']
     steps = {s['role']:s for s in data['plan']['tasks']}
@@ -241,7 +275,7 @@ async def dispatch(rt, row):
         await persist(status='partial' if failed else 'dispatched' if roles else 'completed')
     except Exception as exc:
         try:
-            await persist(status='failed', error=str(exc) if isinstance(exc, (Invalid, Conflict))
+            await persist(status='failed', error=str(exc) if isinstance(exc, (Invalid, Conflict, usage.BudgetExceeded))
                           else '调度未完成，请检查知识与服务状态，核对已创建的任务')
         except Exception:
             rt.last_worker_error = 'operation_persistence_failed'

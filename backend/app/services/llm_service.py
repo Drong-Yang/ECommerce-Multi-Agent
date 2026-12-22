@@ -1,6 +1,6 @@
 """
 LLM 服务模块
-使用火山引擎 Doubao API 进行 LLM 调用
+由统一网关负责文本模型、推理强度和用量统计
 支持流式输出和结构化输出
 """
 import os
@@ -8,7 +8,7 @@ import json
 import re
 from typing import List, Tuple, Optional, Callable, Any
 from dataclasses import dataclass, field
-import httpx
+from app.services import llm_gateway as gateway
 from pathlib import Path
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
@@ -57,7 +57,7 @@ class StreamResult:
 
 
 class LLMService:
-    """LLM 服务类 - 使用火山引擎 Doubao API"""
+    """内容创作与质量检查服务"""
     
     # ============== Prompt 模板 ==============
     
@@ -101,23 +101,13 @@ class LLMService:
 禁止：文字内容、敏感政治暴力内容"""
 
     def __init__(self, enable_pii_anonymize: bool = True):
-        self.api_key = os.getenv("LLM_API_KEY", "")
-        self.base_url = os.getenv("LLM_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
-        
-        # 模型配置
-        self.model = os.getenv("LLM_MODEL", "doubao-seed-1-8-251228")
-        self.model_fast = (os.getenv("LLM_MODEL_FAST") or self.model)
-        self.temperature = float(os.getenv("LLM_TEMPERATURE", "0.7"))
-        self.temperature_fast = float(os.getenv("LLM_TEMPERATURE_FAST", "0.7"))
-        self.temperature_extract = float(os.getenv("LLM_TEMPERATURE_EXTRACT", "0.4"))
-        
+        self.model = self.model_fast = gateway.MODEL
         self.enable_pii_anonymize = enable_pii_anonymize
         self._llm = None
         self._llm_fast = None
         self._llm_extract = None
         self._llm_quality = None
         
-        print(f"[LLM] 模型配置: 标准={self.model}, 快速={self.model_fast}")
     
     def _get_callbacks(self) -> List:
         """获取回调列表"""
@@ -127,50 +117,27 @@ class LLMService:
                 return [pii_callback]
         return []
     
-    def _create_llm(self, model: str, temperature: float, max_retries: int = 2) -> ChatOpenAI:
-        """创建 LLM 客户端"""
-        if not self.api_key or not model:
-            raise ValueError("请配置 LLM_API_KEY 与 LLM_MODEL")
-        callbacks = self._get_callbacks()
-        # Ark Seed models default to thinking. A small output budget can otherwise
-        # be consumed entirely by reasoning and return an empty article.
-        thinking = os.getenv("LLM_THINKING_MODE", "disabled" if "volces.com" in self.base_url else "provider_default")
-        if thinking not in {"disabled", "enabled", "auto", "provider_default"}:
-            raise ValueError("LLM_THINKING_MODE配置无效")
-        return ChatOpenAI(
-            model=model,
-            temperature=temperature,
-            api_key=self.api_key,
-            base_url=self.base_url,
-            callbacks=callbacks if callbacks else None,
-            timeout=90,
-            max_retries=max_retries,
-            stream_usage=True,
-            extra_body={"thinking": {"type": thinking}} if thinking != "provider_default" else None,
-            http_async_client=httpx.AsyncClient(trust_env=False),
-        )
-    
+    def _create_llm(self):
+        return gateway.chat_client(self._get_callbacks())
+
     @property
     def llm(self) -> ChatOpenAI:
-        """标准 LLM（文章写作）"""
         if self._llm is None:
-            self._llm = self._create_llm(self.model, self.temperature)
+            self._llm = self._create_llm()
         return self._llm
-    
+
     @property
     def llm_fast(self) -> ChatOpenAI:
-        """快速 LLM（选题生成）"""
         if self._llm_fast is None:
-            self._llm_fast = self._create_llm(self.model_fast, self.temperature_fast)
+            self._llm_fast = self._create_llm()
         return self._llm_fast
-    
+
     @property
     def llm_extract(self) -> ChatOpenAI:
-        """提取用 LLM（低 temperature）"""
         if self._llm_extract is None:
-            self._llm_extract = self._create_llm(self.model_fast, self.temperature_extract)
+            self._llm_extract = self._create_llm()
         return self._llm_extract
-    
+
     def _extract_usage_info(self, response, model: str = "") -> LLMUsageInfo:
         """从 LLM 响应中提取 token 使用信息"""
         usage = LLMUsageInfo(model=model or self.model)
@@ -206,44 +173,15 @@ class LLMService:
     # ============== 核心方法 ==============
 
     async def plan_topics(self, topic_direction: str) -> Tuple[TopicsResponse, LLMUsageInfo]:
-        """根据主题方向生成候选选题（结构化输出）"""
-        messages = [
-            SystemMessage(content=self.TOPIC_SYSTEM_PROMPT),
-            HumanMessage(content=f"主题：{topic_direction or '技术分享'}")
-        ]
-        
-        usage = LLMUsageInfo(model=self.model_fast)
-        
-        try:
-            structured_llm = self.llm_fast.with_structured_output(TopicsResponse, include_raw=True)
-            result = await structured_llm.ainvoke(messages)
-            
-            raw_response = result.get('raw')
-            parsed_response = result.get('parsed')
-            
-            if raw_response:
-                usage = self._extract_usage_info(raw_response, self.model_fast)
-                
-        except Exception as e:
-            print(f"[LLM] 结构化输出失败，使用备用方案: {e}")
-            return await self._plan_topics_fallback(topic_direction)
-        
-        if not parsed_response or not parsed_response.topics:
-            return await self._plan_topics_fallback(topic_direction)
-        return parsed_response, usage
-    
-    async def _plan_topics_fallback(self, topic_direction: str) -> Tuple[TopicsResponse, LLMUsageInfo]:
-        """备用方案：手动解析 JSON"""
-        import json
-        
-        system_prompt = self.TOPIC_SYSTEM_PROMPT + '\n\nJSON格式输出：{"topics":[{"title":"标题1"},...,{"title":"标题5"}]}'
+        """One JSON request; retries must never bypass the shared budget."""
+        system_prompt = self.TOPIC_SYSTEM_PROMPT + '\n\n仅输出 JSON 对象。topics 数组恰好有 5 个元素，每项格式为 {"title":"标题"}。'
         
         messages = [
             SystemMessage(content=system_prompt),
             HumanMessage(content=f"主题：{topic_direction or '技术分享'}")
         ]
         
-        response = await self.llm_fast.ainvoke(messages)
+        response = await gateway.invoke(self.llm_fast, "topics", messages, 1200, json_mode=True)
         usage = self._extract_usage_info(response, self.model_fast)
         
         try:
@@ -261,7 +199,6 @@ class LLMService:
             data = json.loads(content)
             return TopicsResponse(**data), usage
         except Exception as e:
-            print(f"[LLM] JSON 解析失败: {e}")
             raise ValueError("选题模型未返回有效 JSON") from e
     
     async def write_draft(
@@ -278,7 +215,7 @@ class LLMService:
             HumanMessage(content=user_prompt)
         ]
         
-        response = await self.llm.ainvoke(messages)
+        response = await gateway.invoke(self.llm, "writer", messages, 2600)
         usage = self._extract_usage_info(response)
         
         return response.content, usage
@@ -307,8 +244,7 @@ class LLMService:
         full_content = ""
         usage = LLMUsageInfo(model=self.model)
         
-        async for chunk in self.llm.bind(max_tokens=max_output_tokens).astream(messages,
-                config={"metadata": {"article_version_id": version_id}}):
+        async for chunk in gateway.article_stream(self.llm, messages, max_output_tokens, version_id):
             if isinstance(chunk, AIMessageChunk):
                 if chunk.content:
                     full_content += chunk.content
@@ -336,7 +272,7 @@ class LLMService:
             HumanMessage(content=f"文章内容：\n{truncated}")
         ]
         
-        response = await self.llm_extract.ainvoke(messages)
+        response = await gateway.invoke(self.llm_extract, "visual_points", messages, 900)
         usage = self._extract_usage_info(response, self.model_fast)
         
         # 解析响应，清理编号前缀
@@ -391,9 +327,9 @@ class LLMService:
         messages = self.build_quality_messages(article, direction, topic, brief, feedback)
         # No SDK retries: a failed checker hands control back to the person.
         if self._llm_quality is None:
-            self._llm_quality = self._create_llm(self.model_fast, 0, max_retries=0)
+            self._llm_quality = self._create_llm()
         checker = self._llm_quality
-        response = await checker.bind(max_tokens=max_output_tokens).ainvoke(messages)
+        response = await gateway.invoke(checker, "reviewer", messages, max_output_tokens, json_mode=True)
         usage = self._extract_usage_info(response, self.model_fast)
         usage.usage_source = "api" if usage.total_tokens else "unavailable"
         if not usage.total_tokens:

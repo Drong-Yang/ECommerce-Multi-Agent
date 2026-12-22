@@ -9,6 +9,7 @@ import uuid
 import json
 from copy import deepcopy
 from typing import Optional, Dict, Any, List, Literal, AsyncGenerator
+from app.fusion.usage import creative_scope
 from fastapi import APIRouter, HTTPException, status, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -226,7 +227,8 @@ async def start_workflow(
         
         # 运行图直到第一个中断点
         # LangGraph 1.0+ 中 ainvoke 会在遇到 interrupt() 时暂停
-        result = await graph.ainvoke(initial_input, config)
+        async with creative_scope(current_user.id, thread_id):
+            result = await graph.ainvoke(initial_input, config)
         
         # 获取状态快照以获取中断信息
         state_snapshot = await graph.aget_state(config, subgraphs=True)
@@ -426,7 +428,8 @@ async def resume_workflow(
         resume_command = Command(resume=resume_value)
         
         # 恢复运行直到下一个中断点或结束
-        result = await graph.ainvoke(resume_command, config)
+        async with creative_scope(current_user.id, thread_id):
+            result = await graph.ainvoke(resume_command, config)
         
         # 获取更新后的状态
         updated_state = await graph.aget_state(config, subgraphs=True)
@@ -828,8 +831,9 @@ async def stream_resume_workflow(
             })
             
             # 流式输出文章生成过程
-            async for event in stream_graph_updates(graph, resume_command, config):
-                yield event
+            async with creative_scope(current_user.id, thread_id):
+                async for event in stream_graph_updates(graph, resume_command, config):
+                    yield event
                 
         except Exception as e:
             yield format_sse_event("error", {"message": str(e)})
@@ -860,7 +864,8 @@ async def retry_workflow(thread_id: str, current_user: User = Depends(get_curren
     elif extract_interrupt_info(snapshot) or not snapshot.next:
         raise HTTPException(409, "此工作流没有可重试的失败节点")
     try:
-        await graph.ainvoke(None, config)
+        async with creative_scope(current_user.id, thread_id):
+            await graph.ainvoke(None, config)
     except Exception as exc:
         raise HTTPException(502, "节点重试失败，请检查模型服务配置及配额") from exc
     return await get_workflow_state(thread_id, current_user)

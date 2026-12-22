@@ -1,11 +1,11 @@
 """Global planning has a closed vocabulary. Execution always requires operator confirmation."""
-import os
 import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .debate import candidates, wants_decision
+from app.services.llm_gateway import policy
 from .deepseek_support import DeepSeekUnavailable, _redact, operations_json
 from .supervisor import PLAN_TOKENS
 
@@ -63,14 +63,14 @@ def rule_plan(brief):
 
 
 async def plan_operation(brief, *, mock):
-    effort = os.getenv('DEEPSEEK_SUPERVISOR_EFFORT', 'high').strip().lower()
+    effort = policy('operation_plan')
     decision = wants_decision(brief)
     if mock:
         plan, source = rule_plan(brief), 'mock'
     else:
         try:
             raw = await operations_json(PROMPT, {'需求': brief, '允许评议': decision},
-                                        effort=effort, max_tokens=PLAN_TOKENS)
+                                        role='operation_plan', effort=effort, max_tokens=PLAN_TOKENS)
             plan = OperationPlan.model_validate_json(raw).model_dump()
             if any(set(candidates(s['goal'])) - set(candidates(brief)) for s in plan['tasks']):
                 raise ValueError('未知型号')

@@ -13,7 +13,7 @@ import httpx
 from .privacy import sanitize
 
 
-_ENDPOINT = 'https://api.deepseek.com/chat/completions'
+from app.services import llm_gateway as gateway
 _ORDER_REFERENCE = re.compile(
     r'((?:订单|运单|快递|物流|交易|支付)(?:单号|编号|流水号|号)|单号|'
     r'(?:order|tracking)\s*(?:id|number|#))\s*(?:是|为|[:=#])?\s*[a-z0-9][a-z0-9_-]{5,}',
@@ -55,8 +55,8 @@ def _configuration(effort=None):
     key = os.getenv('DEEPSEEK_API_KEY', '').strip()
     model = os.getenv('DEEPSEEK_MODEL', 'deepseek-flash').strip()
     if effort is None:
-        effort = os.getenv('DEEPSEEK_REASONING_EFFORT', 'low').strip().lower()
-    if mock != 'false' or not key or model != 'deepseek-flash' or effort not in ('low', 'high', 'max'):
+        effort = gateway.policy('gap')
+    if mock != 'false' or not key or model != 'deepseek-flash' or effort not in ('off', 'low', 'high', 'max'):
         return None
     return key, model, effort
 
@@ -71,21 +71,14 @@ def _redact(text):
     return _DELIVERY_FIELD.sub(r'\1 [DELIVERY_REDACTED]', text)
 
 
-async def _completed_text(key, payload, *, deadline, read_timeout=15):
+async def _completed_text(role, payload, *, deadline, read_timeout=15):
     try:
-        async with asyncio.timeout(deadline), httpx.AsyncClient(timeout=httpx.Timeout(read_timeout, connect=5), trust_env=False) as client:
-            response = await client.post(_ENDPOINT, headers={'Authorization': f'Bearer {key}'}, json=payload)
-            response.raise_for_status()
-            choice = response.json()['choices'][0]
-            final = choice['message']['content']
-        if choice['finish_reason'] != 'stop' or not isinstance(final, str) or not final.strip():
-            raise DeepSeekUnavailable(_UNAVAILABLE)
-        return final
+        return await gateway.complete(role, payload, deadline=deadline, read_timeout=read_timeout)
     except (httpx.HTTPError, TimeoutError, IndexError, KeyError, TypeError, ValueError):
         raise DeepSeekUnavailable(_UNAVAILABLE) from None
 
 
-async def operations_json(system: str, data: dict, *, effort: str, max_tokens: int) -> str:
+async def operations_json(system: str, data: dict, *, effort: str, max_tokens: int, role: str) -> str:
     """Use the existing DeepSeek account, independently of customer chat latency settings."""
     settings = _configuration(effort)
     if not settings:
@@ -102,12 +95,12 @@ async def operations_json(system: str, data: dict, *, effort: str, max_tokens: i
         return value
 
     payload = {
-        'model': model, 'thinking': {'type': 'enabled'}, 'reasoning_effort': effort,
+        'model': model, **gateway.options(effort),
         'response_format': {'type': 'json_object'}, 'max_tokens': max_tokens, 'stream': False,
         'messages': [{'role': 'system', 'content': system},
                      {'role': 'user', 'content': json.dumps(clean(data), ensure_ascii=False)}],
     }
-    final = await _completed_text(key, payload, deadline=90, read_timeout=90)
+    final = await _completed_text(role, payload, deadline=90, read_timeout=90)
     if len(final) > 6000 or _THOUGHT_TAG.search(final) or key in final:
         raise DeepSeekUnavailable(_UNAVAILABLE)
     return final
@@ -127,12 +120,11 @@ async def answer_knowledge_gap(question: str, previous: Sequence[Mapping] = ()) 
     payload = {
         'model': model,
         'messages': [{'role': 'system', 'content': _SYSTEM}, {'role': 'user', 'content': prompt}],
-        'thinking': {'type': 'enabled'},
-        'reasoning_effort': effort,
+        **gateway.options(effort),
         'max_tokens': 1400,
         'stream': False,
     }
-    final = await _completed_text(key, payload, deadline=18)
+    final = await _completed_text('gap', payload, deadline=18)
     if len(final) > 1200 or _THOUGHT_TAG.search(final):
         raise DeepSeekUnavailable(_UNAVAILABLE)
     return _redact(final.replace(key, '[SECRET_REDACTED]'))
@@ -154,13 +146,13 @@ async def classify_dialogue_intent(question: str, anchor_question: str) -> Seman
             {'role': 'system', 'content': _INTENT_SYSTEM},
             {'role': 'user', 'content': json.dumps({'当前提问': current, '上一话题提问': anchor}, ensure_ascii=False)},
         ],
-        'thinking': {'type': 'disabled'},
+        **gateway.options(gateway.policy('intent')),
         'response_format': {'type': 'json_object'},
         'max_tokens': 32,
         'stream': False,
     }
     try:
-        final = await _completed_text(key, payload, deadline=_INTENT_TIMEOUT)
+        final = await _completed_text('intent', payload, deadline=_INTENT_TIMEOUT)
         if len(final) > 120:
             return None
         # Parse object pairs so duplicate keys fail the exact single-field contract.

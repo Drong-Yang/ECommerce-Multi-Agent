@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = defineProps({ client: { type: Object, required: true }, operationId: String })
-const emit = defineEmits(['open', 'unauthorized', 'changed', 'update:operationId'])
+const emit = defineEmits(['usage', 'open', 'unauthorized', 'changed', 'update:operationId'])
 const samples = [
   ['咨询转内容', '分析最近客户关于耳机拆封退货的咨询，整理一份售后 Wiki 草稿，并撰写一篇面向消费者的 FAQ。'],
   ['主推决策', '面向经常出差的商务人士，应该主推 SC-PB10 还是 SC-PB27？'],
@@ -15,6 +15,7 @@ const statuses = { preview:'待确认', running:'调度中', waiting_decision:'�
   queued:'排队中', waiting_human:'待人工处理', completed:'已完成', topics_generated:'待选题', text_approved:'正文已通过', select_topic:'待选题',
   review:'待审稿', review_research:'待核对资料' }
 const brief = ref(''), recent = ref([]), active = ref(null), busy = ref(false), error = ref('')
+const budget = ref('')
 const selected = ref(''), choice = ref('')
 const wiki = computed(() => active.value?.plan.tasks.some(s => s.role === 'wiki'))
 const debate = computed(() => active.value?.debate)
@@ -70,7 +71,7 @@ async function run(work) {
 }
 function open(id) { return run(() => props.client.operation(id)) }
 function preview() {
-  if (brief.value.trim().length >= 2) run(() => props.client.previewOperation(brief.value.trim()))
+  if (brief.value.trim().length >= 2) run(() => props.client.previewOperation(brief.value.trim(), undefined, budget.value))
 }
 function execute() {
   const data = active.value
@@ -92,6 +93,10 @@ onBeforeUnmount(() => { epoch++; clearTimeout(timer) })
         <label for="op-brief"><strong>这次要完成什么？</strong></label>
         <p>写明目标、受众和交付物。先预览分工，确认后再执行。</p>
         <textarea id="op-brief" v-model="brief" maxlength="600" rows="3" :placeholder="samples[0][1]" required />
+        <label class="budget">计划 Token 上限
+          <input type="number" v-model.number="budget" min="1" step="1" max="100000000" placeholder="系统默认">
+          <span>包含规划与全部子任务，留空使用系统配置</span>
+        </label>
         <div class="bar">
           <button type="button" v-for="[name, sample] in samples" :key="name" @click="brief = sample">{{ name }}</button>
           <button class="primary push" :disabled="busy || brief.trim().length < 2">{{ busy ? '处理中…' : '生成协作计划' }}</button>
@@ -105,6 +110,7 @@ onBeforeUnmount(() => { epoch++; clearTimeout(timer) })
           <button class="push" :disabled="busy" @click="open(active.operation_id)">刷新进度</button>
         </div>
         <h3>{{ active.brief }}</h3>
+        <button class="usage-link" @click="emit('usage', active.operation_id)">查看模型用量<span v-if="active.token_budget"> · 上限 {{ active.token_budget.toLocaleString() }} Token</span> ↗</button>
         <p>{{ labels[active.plan.source] }} {{ active.plan.effort }} · {{ active.plan.tasks.length }} 项分工</p>
         <p v-if="active.plan.source === 'fallback'" class="warning">模型计划不可用，已按关键词拟定分工，请仔细核对后再执行。</p>
         <p v-if="active.error" role="alert" class="warning">{{ active.error }}</p>
@@ -188,6 +194,10 @@ onBeforeUnmount(() => { epoch++; clearTimeout(timer) })
 </template>
 
 <style scoped>
+.budget { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; font-size:13px }
+.budget input { width:125px; padding:6px 8px; border:1px solid var(--line); border-radius:6px }
+.budget span { color:var(--muted-ink); font-size:12px }
+.usage-link { color:var(--accent); margin-bottom:6px }
 .operations { display:grid; grid-template-columns:minmax(0,1fr) minmax(210px,25%); gap:20px; align-items:start; line-height:1.65; color:var(--ink); font-size:14px; overflow-wrap:anywhere }
 .board { display:grid; gap:16px; min-width:0 }
 .card { min-width:0; border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:22px }

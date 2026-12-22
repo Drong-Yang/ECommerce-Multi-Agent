@@ -56,3 +56,19 @@ test('409状态冲突保留错误信息，调用方可刷新而非盲目重试',
   const client = createFusionClient({ tokenProvider: () => '', fetchImpl: async () => Response.json({ detail: '任务版本已改变' }, { status: 409 }) })
   await assert.rejects(client.actOnTask('a', { action: 'approve_text', expected_state_version: 2 }, 'op-2'), error => error.status === 409 && /任务版本已改变/.test(error.message))
 })
+
+test('计划预算提交为数字，用量查询按追踪编号过滤', async () => {
+  const sent = []
+  const client = createFusionClient({ tokenProvider: () => 'demo', fetchImpl: async (url, options) => {
+    sent.push([url, options.body && JSON.parse(options.body)])
+    return Response.json({})
+  } })
+  await client.previewOperation('整理 FAQ', 'once', 25000)
+  await client.usage('plan&x=2')
+  await client.usage()
+  assert.deepEqual(sent, [
+    ['/api/v1/operations', { brief: '整理 FAQ', token_budget: 25000 }],
+    ['/api/v1/llm/usage?trace_id=plan%26x%3D2', undefined],
+    ['/api/v1/llm/usage', undefined],
+  ])
+})

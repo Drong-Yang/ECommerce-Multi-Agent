@@ -1,6 +1,7 @@
 """Persist reviewable support Wiki drafts for a caller's own content tasks."""
 
 import asyncio
+from . import usage
 
 from app.fusion.repository import Conflict, Invalid
 from app.fusion.runtime import mode
@@ -49,10 +50,13 @@ async def _generate_draft(rt, owner_id, task_id, body):
         return {**cached['fields'], 'state_version': task['state_version']}
 
     try:
-        suggestion = await asyncio.wait_for(
-            suggest_wiki(payload['source_question'], evidence, mock=mode() == 'mock'), timeout=25,
-        )
+        with usage.scope(rt.repo, owner_id, payload.get('operation_id') or task_id, task_id):
+            suggestion = await asyncio.wait_for(
+                suggest_wiki(payload['source_question'], evidence, mock=mode() == 'mock'), timeout=25,
+            )
         fields = prepare_wiki_review(payload['source_question'], inputs, suggestion)
+    except usage.BudgetExceeded:
+        raise
     except Exception as exc:
         raise WikiDraftUnavailable('暂未生成可审核的 Wiki 草稿，请重试或手动整理') from exc
 

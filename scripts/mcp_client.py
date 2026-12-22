@@ -15,6 +15,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8015")
     parser.add_argument("--username", required=True, help="使用已注册的工作台账号")
+    parser.add_argument("--bridge", action="store_true", help="通过独立 HTTP → MCP 网关调用，仅支持 search / draft")
     commands = parser.add_subparsers(dest="command", required=True)
     search = commands.add_parser("search", help="搜索商品和政策原始资料")
     search.add_argument("query")
@@ -28,6 +29,8 @@ def arguments():
     job = commands.add_parser("job", help="查询自己的索引任务")
     job.add_argument("job_id")
     args = parser.parse_args()
+    if args.bridge and args.command not in ("search", "draft"):
+        parser.error("--bridge 不提供索引维护工具")
     url = urlsplit(args.url)
     if (url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1")
             or url.username or url.password or url.path not in ("", "/") or url.query or url.fragment):
@@ -62,6 +65,13 @@ async def run(args, password):
         )
         token.raise_for_status()
         http.headers["Authorization"] = f"Bearer {token.json()['access_token']}"
+        if args.bridge:
+            target = "http://127.0.0.1:8115/api/v1/tools/" + tool
+            response = await http.post(target, json=params, timeout=40)
+            response.raise_for_status()
+            print("HTTP → MCP", tool, "trace", response.headers.get("X-Trace-ID", ""))
+            print(json.dumps(response.json(), ensure_ascii=False, indent=2))
+            return 0
         async with streamable_http_client(f"{base}/mcp/{scope}/", http_client=http) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()
@@ -76,5 +86,7 @@ if __name__ == "__main__":
         raise SystemExit(asyncio.run(run(args, getpass.getpass("工作台密码: "))))
     except httpx.HTTPStatusError as exc:
         raise SystemExit(f"请求失败，HTTP {exc.response.status_code}，请核对账号或服务配置") from None
+    except httpx.TimeoutException:
+        raise SystemExit("本机服务超时，重试前请先核对任务状态") from None
     except httpx.ConnectError:
         raise SystemExit("无法连接本机服务，请先启动工作台后端") from None

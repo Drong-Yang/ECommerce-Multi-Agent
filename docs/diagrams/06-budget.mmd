@@ -1,0 +1,20 @@
+flowchart TB
+    A["收到同一账号的规划预览请求"]:::human --> B{"同一幂等键？"}:::gate
+    B -->|已有同参数结果| C["直接返回已有计划"]:::data
+    B -->|同键参数不同| D["拒绝冲突"]:::gate
+    B -->|新计划| E["LLM 网关 · 估算输入与最大输出"]:::plan
+    E --> F{"行锁内校验剩余额度"}:::gate
+    F -->|不足| G["记录拦截 · 不向模型发请求"]:::gate
+    F -->|足够| H["预留额度 · 提交事务并释放锁"]:::work
+    H --> I["调用 DeepSeek · 等待回执"]:::plan
+    I -->|有用量回执| J["释放预留 · 按实际用量结算"]:::work
+    I -->|用量未知| K["保留估算占用 · 待对账"]:::gate
+    J --> M["用量面板 · 按计划和岗位查看"]:::data
+    K --> M
+    G --> M
+    classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
+    classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
+    classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
+    linkStyle default stroke:#688499,stroke-width:1.5px

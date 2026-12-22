@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="673" viewBox="0 0 1160 673" role="img" aria-labelledby="title desc"><title id="title">同键请求合并与计划预算</title><desc id="desc">预览合并限制同一进程内的重复计算。数据库预留限制同一计划下多个分支的总占用。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1160" height="673" rx="20" fill="#f5f9fc" stroke="none" stroke-width="1.5"/>
+<rect x="38" y="26" width="6" height="65" rx="3" fill="#08766c" stroke="none" stroke-width="1.5"/>
+<text x="62" y="51" font-size="29" font-weight="700" fill="#102f46" text-anchor="start">同键请求合并与计划预算</text>
+<text x="62" y="88" font-size="19" font-weight="400" fill="#425c72" text-anchor="start">预览合并限制同一进程内的重复计算。数据库预留限制同一计划下多个分支的总占用。</text>
+<text x="1122" y="49" font-size="19" font-weight="700" fill="#08766c" text-anchor="end">TOKEN BUDGET    /    06</text>
+<rect x="38" y="123" width="310" height="88" rx="13" fill="#102f46" stroke="none" stroke-width="1.5"/>
+<text x="193.0" y="163.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">① 规划预览</text>
+<text x="193.0" y="191.0" font-size="18" font-weight="400" fill="#cfe1eb" text-anchor="middle">账号、幂等键与参数</text>
+<rect x="425" y="123" width="310" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
+<text x="580.0" y="163.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">② 同键检查</text>
+<text x="580.0" y="191.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">等待同键请求完成</text>
+<rect x="812" y="123" width="310" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
+<text x="967.0" y="163.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">已有相同结果</text>
+<text x="967.0" y="191.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">直接复用，参数不同则拒绝</text>
+<path d="M350 167 H418" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<path d="M737 167 H805" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<path d="M580 213 V265" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<text x="665" y="245" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">需要新计划</text>
+<rect x="425" y="272" width="310" height="88" rx="13" fill="#102f46" stroke="none" stroke-width="1.5"/>
+<text x="580.0" y="312.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">③ 估算与预留</text>
+<text x="580.0" y="340.0" font-size="18" font-weight="400" fill="#cfe1eb" text-anchor="middle">事务内锁定计划预算</text>
+<path d="M423 316 H355" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<text x="384" y="302" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">不足</text>
+<rect x="38" y="272" width="310" height="88" rx="13" fill="#fff1da" stroke="none" stroke-width="1.5"/>
+<text x="193.0" y="312.0" font-size="22" font-weight="700" fill="#995715" text-anchor="middle">记录拦截</text>
+<text x="193.0" y="340.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">不发模型请求，实际用量 0</text>
+<path d="M737 316 H805" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<text x="772" y="302" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">足够</text>
+<rect x="812" y="272" width="310" height="88" rx="13" fill="#ddf5ee" stroke="none" stroke-width="1.5"/>
+<text x="967.0" y="312.0" font-size="22" font-weight="700" fill="#08766c" text-anchor="middle">④ 释放锁再发请求</text>
+<text x="967.0" y="340.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">等待模型服务返回</text>
+<path d="M967 362 V414" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<path d="M967 376 H592 Q580 376 580 388 V414" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<text x="773" y="399" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">收到用量回执</text>
+<text x="1040" y="396" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">回执缺失</text>
+<rect x="425" y="421" width="310" height="88" rx="13" fill="#ddf5ee" stroke="none" stroke-width="1.5"/>
+<text x="580.0" y="461.0" font-size="22" font-weight="700" fill="#08766c" text-anchor="middle">结算真实用量</text>
+<text x="580.0" y="489.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">释放预留，更新余额</text>
+<rect x="812" y="421" width="310" height="88" rx="13" fill="#fff1da" stroke="none" stroke-width="1.5"/>
+<text x="967.0" y="461.0" font-size="22" font-weight="700" fill="#995715" text-anchor="middle">保守占用</text>
+<text x="967.0" y="489.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">等待后续核对</text>
+<path d="M193 362 V414" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<rect x="38" y="421" width="310" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
+<text x="193.0" y="461.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">模型用量面板</text>
+<text x="193.0" y="489.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">查看拦截记录与可用额度</text>
+<rect x="38" y="546" width="1084" height="93" rx="14" fill="#102f46" stroke="none" stroke-width="1.5"/>
+<text x="175" y="580" font-size="17" font-weight="400" fill="#d2e5f4" text-anchor="middle">初始额度</text>
+<text x="175" y="616" font-size="23" font-weight="700" fill="#9aead5" text-anchor="middle">1,000</text>
+<text x="309" y="600" font-size="28" font-weight="400" fill="#aacadb" text-anchor="middle">→</text>
+<text x="444" y="580" font-size="17" font-weight="400" fill="#d2e5f4" text-anchor="middle">分支 A 预留 650</text>
+<text x="444" y="616" font-size="23" font-weight="700" fill="#9aead5" text-anchor="middle">余 350</text>
+<text x="578" y="600" font-size="28" font-weight="400" fill="#aacadb" text-anchor="middle">→</text>
+<text x="713" y="580" font-size="17" font-weight="400" fill="#d2e5f4" text-anchor="middle">分支 B 也申请 650</text>
+<text x="713" y="616" font-size="23" font-weight="700" fill="#9aead5" text-anchor="middle">拦截</text>
+<text x="847" y="600" font-size="28" font-weight="400" fill="#aacadb" text-anchor="middle">→</text>
+<text x="982" y="580" font-size="17" font-weight="400" fill="#d2e5f4" text-anchor="middle">A 实际用量 150</text>
+<text x="982" y="616" font-size="23" font-weight="700" fill="#9aead5" text-anchor="middle">余 850</text>
+</g><defs><marker id="arrow" orient="auto" markerWidth="8" markerHeight="8" refX="6" refY="4"><path d="M1 1L6 4L1 7" fill="none" stroke="#648395" stroke-width="1.25"/></marker></defs></svg>

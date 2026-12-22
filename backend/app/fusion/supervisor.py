@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.services.llm_gateway import policy
 from .deepseek_support import DeepSeekUnavailable, operations_json
 from .intents import intent_tags
 from .privacy import sanitize
@@ -88,11 +89,11 @@ async def supervise(state):
     topic = state['topic_direction']
     if os.getenv('MOCK_MODE', 'true').lower() == 'true':
         return {'team_plan': _mock_plan(topic)}
-    effort = os.getenv('DEEPSEEK_SUPERVISOR_EFFORT', 'high').strip().lower()
+    effort = policy('content_plan')
     try:
         raw = await operations_json(SUPERVISOR_PROMPT, {
             '需求': topic, '类型': state['content_type'], '要求': state['content_brief'],
-        }, effort=effort, max_tokens=PLAN_TOKENS)
+        }, role='content_plan', effort=effort, max_tokens=PLAN_TOKENS)
         plan = Plan.model_validate_json(raw).model_dump()
         for task in plan['tasks']:
             task['goal'] = sanitize(task['goal'])
@@ -124,7 +125,7 @@ async def research(state, role):
                 '需求': state['topic_direction'], '分工': assignment(state, role),
                 '资料': [{'序号': i, '型号': ref.get('sku', ''), '标题': ref.get('heading', ''),
                         '原文': ref['content']} for i, ref in enumerate(refs, 1)],
-            }, effort=state['team_plan']['effort'], max_tokens=8192)
+            }, role='research_'+role, effort=policy('research_'+role), max_tokens=8192)
             picked = Selection.model_validate_json(raw)
             if any(i < 1 or i > len(refs) for i in picked.ids):
                 raise ValueError('资料序号越界')

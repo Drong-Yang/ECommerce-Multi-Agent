@@ -1,10 +1,10 @@
 """Two simultaneous ballots at most. Opinions can choose a candidate, never create facts."""
 import asyncio
-import os
 import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.llm_gateway import policy
 from .deepseek_support import DeepSeekUnavailable, operations_json
 from .facts import SKU_RE
 from .privacy import sanitize
@@ -73,7 +73,6 @@ async def deliberate(knowledge, topic, sid, *, mock):
     roles = list(EXPERTS)[:3]
     if re.search(r'登机|托运|飞机|航空|航司|乘机|退货|运费|售后|政策|平台限制|运输限制|携带规定', topic):
         roles.append('policy')
-    effort = os.getenv('DEEPSEEK_SUPERVISOR_EFFORT', 'high').strip().lower()
     material = [{'序号': i, '类型': r['kind'], '型号': r.get('sku', ''), '原文': r['content']}
                 for i, r in enumerate(refs, 1)]
     rounds = []
@@ -88,7 +87,7 @@ async def deliberate(knowledge, topic, sid, *, mock):
                 raw = await operations_json(EXPERTS[role] + BALLOT, {
                     '需求':topic, '候选':options, '资料':material, '上一轮其他观点':peers,
                     '本岗前次意见':next((v for v in previous if v['role'] == role), None),
-                }, effort=effort, max_tokens=8192)
+                }, role='debate_'+role, effort=policy('debate_'+role), max_tokens=8192)
                 vote = Vote.model_validate_json(raw)
             if (peers and not vote.reply) or any(i < 1 or i > len(refs) for i in vote.ids):
                 raise ValueError('引用或评议无效')

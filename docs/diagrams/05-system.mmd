@@ -1,29 +1,22 @@
 flowchart TB
-    A["Vue 3 运营工作台"]:::human
-    B["React 语音页 · RTC"]:::human
-    C["外部 MCP 客户端"]:::human
-    A -->|REST 与 SSE| API["FastAPI · 账号鉴权与请求路由"]:::plan
-    B -->|语音会话与回调| API
-    C -->|Streamable HTTP| API
+    A["Vue 运营工作台 · 5185"]:::human -->|REST / SSE| API
+    B["语音页 · RTC 回调"]:::human --> API
+    C["外部 HTTP 客户端"]:::human -->|受限令牌| G["可选 HTTP → MCP 网关 · 8115"]:::gate
+    G -->|仅本人 Wiki 草稿| API["FastAPI · 账号与任务归属校验"]:::plan
+    G -->|只读搜索| MCP["独立知识 MCP · 9115"]:::work
     API --> CHAT["客服问答与 Wiki 复用"]:::work
-    API --> MAIN["运营计划与专家评议"]:::work
-    API --> TOOLS["MCP 工具与权限范围"]:::work
-    MAIN --> GRAPH["LangGraph · 内容分工与审核"]:::plan
-    CHAT --> SHARED["应用服务 · 检索、生成与状态保存"]:::plan
-    GRAPH --> SHARED
-    TOOLS --> SHARED
-    SHARED --> DB[("PostgreSQL")]:::data
-    SHARED --> KB[("知识快照与 Milvus")]:::data
-    SHARED --> DS["DeepSeek"]:::cloud
-    SHARED --> ARK["火山方舟 Ark"]:::cloud
-    DB --- D1["会话、任务、检查点与资产"]:::note
-    KB --- D2["商品参数、规则与引用"]:::note
-    DS --- D3["规划、研究、评议与补答"]:::note
-    ARK --- D4["文本、向量与配图"]:::note
+    API --> OPS["运营计划与专家评议"]:::work
+    API -->|远端检索模式直连| MCP
+    OPS --> GRAPH["LangGraph · 分岗研究与审稿"]:::plan
+    CHAT --> L["统一 LLM 网关 · 进程内"]:::plan
+    GRAPH --> L
+    GRAPH -->|任务与检查点| DB[("PostgreSQL")]:::data
+    L -->|预留与结算| DB
+    L -->|按岗选择推理强度| DS["DeepSeek 文本模型"]:::gate
+    MCP --> K[("样例快照 / Milvus")]:::data
     classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
     classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
     classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px
-    classDef cloud fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
+    classDef gate fill:#FFF4DC,stroke:#C78C2F,color:#714A12,stroke-width:1.4px
     classDef human fill:#F2ECFC,stroke:#8667BA,color:#523785,stroke-width:1.4px
-    classDef note fill:#F2F6FA,stroke:#D5E1EA,color:#284961,stroke-width:1px,font-size:14px
     linkStyle default stroke:#688499,stroke-width:1.5px

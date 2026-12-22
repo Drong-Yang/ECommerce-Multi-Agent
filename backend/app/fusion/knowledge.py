@@ -48,6 +48,7 @@ def _writing_rules(query, chunks):
 
 class KnowledgeService:
     def __init__(self, snapshots_dir=None, mode=None):
+        self.remote = False
         self.config = Config()
         if mode is not None:
             self.config.KB_MODE = mode
@@ -280,6 +281,9 @@ class KnowledgeService:
         if purpose not in ("consultation", "topic", "writing", "fact_check"):
             raise ValueError("未知检索用途")
         snapshot = self._get(snapshot_id)
+        if self.remote:
+            from .remote_knowledge import retrieve
+            return await retrieve(self, snapshot, query, product_scope, purpose)
         if snapshot["retrieval_profile"]["mode"] != "sample":
             readiness = await self.ensure_ready(snapshot["knowledge_snapshot_id"])
             if not readiness["ready"]:

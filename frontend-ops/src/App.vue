@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import * as auth from './api.js'
 import LegacyCreator from './LegacyCreator.vue'
 import OperationsPanel from './OperationsPanel.vue'
+import UsagePanel from './UsagePanel.vue'
 import SupportWikiEditor from './SupportWikiEditor.vue'
 import { createFusionClient } from './fusion-api.js'
 import { isVoiceChannelReady, openVoiceChannel, voiceChannelNotice } from './voice-channel.js'
@@ -29,8 +30,8 @@ const modelWikiInsight = computed(() => consultationTurns.value.some(turn =>
   turn.turn_id === insightDraft.value?.turn_id && turn.contentAction === 'model_wiki'))
 const assetRows = computed(() => assets.value.map(asset => ({ ...asset, reuseView: assetReuseView(asset, knowledge.value?.knowledge_snapshot_id) })))
 let eventsAbort = null, refreshTimer = null
-const titles = { consultation: '客服试聊', operations: '运营协同', tasks: '内容任务', assets: '内容资产', free: '自由创作' }
-const creativeThread = ref(''), operationId = ref('')
+const titles = { consultation: '客服试聊', operations: '运营协同', tasks: '内容任务', assets: '内容资产', free: '自由创作', usage: '模型用量' }
+const creativeThread = ref(''), operationId = ref(''), usageTrace = ref('')
 const phaseNames = { queued: '等待执行', running: '正在生成', waiting_human: '等待人工决策', text_approved: '文本已批准', failed: '执行失败', interrupted: '已中断', completed: '已完成' }
 const assetNames = { draft: '待发布', published: '已发布', stale: '知识已更新', revoked: '已撤回', superseded: '已有更新版本' }
 const typeNames = { faq: 'FAQ', article: '图文', wiki: '售后 Wiki' }
@@ -119,7 +120,7 @@ function switchAuthMode() {
   error.value = ''
 }
 function logout() {
-  operationId.value = ''; creativeThread.value = ''
+  operationId.value = ''; creativeThread.value = ''; usageTrace.value = ''
   auth.logout()
   user.value = null
   voiceAvailability.value = null
@@ -404,7 +405,7 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
     <aside class="fusion-nav">
       <div class="brand"><span class="brand-mark" aria-hidden="true">营</span><strong>电商多智能体<br>协同运营平台</strong></div>
       <nav aria-label="工作台">
-        <button v-for="(title, key) in titles" :key="key" :class="{ active: page === key }" :aria-current="page === key ? 'page' : undefined" @click="page = key; error = ''">
+        <button v-for="(title, key) in titles" :key="key" :class="{ active: page === key }" :aria-current="page === key ? 'page' : undefined" @click="page = key; error = ''; usageTrace = ''">
           {{ title }}<span v-if="key === 'tasks'">{{ tasks.length }}</span><span v-if="key === 'assets'">{{ assets.length }}</span>
         </button>
       </nav>
@@ -418,7 +419,8 @@ onBeforeUnmount(() => { eventsAbort?.abort(); clearInterval(refreshTimer); windo
       <p v-if="error" class="error global-error" role="alert">{{ error }}<button class="text-button" @click="error = ''">关闭</button></p>
 
       <OperationsPanel v-if="page === 'operations'" :client="client" v-model:operation-id="operationId"
-        @open="openChild" @unauthorized="logout" @changed="run(lists)" />
+        @open="openChild" @unauthorized="logout" @changed="run(lists)" @usage="usageTrace = $event; page = 'usage'" />
+      <UsagePanel v-else-if="page === 'usage'" :key="usageTrace" :client="client" :trace="usageTrace" @unauthorized="logout" />
       <div v-else-if="page === 'consultation'" class="consult-grid">
         <section class="surface conversation"><div class="section-head"><div><h2>商品与售后咨询</h2><p>回答可查看来源，有价值的问题可转为内容任务。</p></div><button class="secondary" :disabled="sending || busy" @click="run(newSession)">新会话</button></div>
           <div class="session-toolbar"><select aria-label="咨询会话" :value="session?.session_id" :disabled="sending || busy" @change="switchSession"><option v-for="item in sessions" :key="item.session_id" :value="item.session_id">{{ item.channel === 'voice' ? '语音咨询' : '文字咨询' }} · {{ item.last_question || '尚无提问' }}</option></select><button class="text-button" :disabled="busy" @click="run(lists)">刷新会话</button></div>

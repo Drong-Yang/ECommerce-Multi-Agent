@@ -22,7 +22,7 @@ foreach ($fusionManagedPath in @($fusionPidPath,$fusionVoicePidPath)) {
 }
 # A venv launcher can exit before its child. Verify listener identity independently
 # instead of depending on a dead parent PID or terminating an unknown port owner.
-$fusionPorts=@(8015,5185,8010,8011,5178,5179,4041)
+$fusionPorts=@(8015,9115,8115,5185,8010,8011,5178,5179,4041)
 $fusionOwnedPorts=@()
 foreach ($fusionListener in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $fusionPorts })) {
     $fusionProcess=Get-CimInstance Win32_Process -Filter "ProcessId=$($fusionListener.OwningProcess)" -ErrorAction SilentlyContinue
