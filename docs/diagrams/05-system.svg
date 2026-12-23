@@ -1,29 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="697" viewBox="0 0 1160 697" role="img" aria-labelledby="title desc"><title id="title">工作台、知识服务与模型网关</title><desc id="desc">主应用直接访问知识 MCP。外部客户端按需启用 HTTP 适配，文本模型由主进程统一计量。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<rect x="0" y="0" width="1160" height="697" rx="20" fill="#f5f9fc" stroke="none" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="803" viewBox="0 0 1160 803" role="img" aria-labelledby="title desc"><title id="title">多智能体协作与服务架构</title><desc id="desc">主应用直连知识 MCP。外部 HTTP 客户端通过可选网关检索资料或生成待审草稿。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1160" height="803" rx="20" fill="#f5f9fc" stroke="none" stroke-width="1.5"/>
 <rect x="38" y="26" width="6" height="65" rx="3" fill="#08766c" stroke="none" stroke-width="1.5"/>
-<text x="62" y="51" font-size="29" font-weight="700" fill="#102f46" text-anchor="start">工作台、知识服务与模型网关</text>
-<text x="62" y="88" font-size="19" font-weight="400" fill="#425c72" text-anchor="start">主应用直接访问知识 MCP。外部客户端按需启用 HTTP 适配，文本模型由主进程统一计量。</text>
+<text x="62" y="51" font-size="29" font-weight="700" fill="#102f46" text-anchor="start">多智能体协作与服务架构</text>
+<text x="62" y="88" font-size="19" font-weight="400" fill="#425c72" text-anchor="start">主应用直连知识 MCP。外部 HTTP 客户端通过可选网关检索资料或生成待审草稿。</text>
 <text x="1122" y="49" font-size="19" font-weight="700" fill="#08766c" text-anchor="end">SYSTEM    /    05</text>
 <rect x="38" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
 <text x="195.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">Vue 运营工作台</text>
-<text x="195.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">5185  ·  REST / SSE</text>
+<text x="195.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">文字 5185  ·  语音模式 5178</text>
 <rect x="423" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
-<text x="580.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">语音与回调</text>
-<text x="580.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">React / RTC  ·  可选</text>
+<text x="580.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">React 语音页</text>
+<text x="580.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">5179  ·  RTC 与回调</text>
 <rect x="808" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
 <text x="965.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">外部工具客户端</text>
-<text x="965.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">普通 HTTP 请求</text>
+<text x="965.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">HTTP  ·  限定权限的令牌</text>
 <path d="M195 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
 <path d="M580 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
 <path d="M965 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<rect x="38" y="262" width="699" height="88" rx="13" fill="#102f46" stroke="none" stroke-width="1.5"/>
-<text x="387.5" y="302.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">FastAPI 主应用 · 8015（文字模式）</text>
-<text x="387.5" y="330.0" font-size="18" font-weight="400" fill="#cfe1eb" text-anchor="middle">鉴权与归属校验   /   Wiki 复用   /   计划分派   /   内容审核</text>
-<rect x="808" y="262" width="314" height="88" rx="13" fill="#fff1da" stroke="none" stroke-width="1.5"/>
-<text x="965.0" y="302.0" font-size="22" font-weight="700" fill="#995715" text-anchor="middle">HTTP → MCP · 8115</text>
-<text x="965.0" y="330.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">可选网关  ·  仅两项工具</text>
-<path d="M806 304 H744" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="772" y="288" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">草稿</text>
+<rect x="38" y="262" width="699" height="194" rx="13" fill="#102f46"/>
+<text x="387.5" y="300" font-size="23" font-weight="700" fill="white" text-anchor="middle">FastAPI 主应用　·　文字 8015 / 语音 8010</text>
+<text x="387.5" y="332" font-size="19" fill="#cfe1eb" text-anchor="middle">校验账号与任务归属，按业务类型分派任务</text>
+<rect x="54" y="354" width="194" height="86" rx="9" fill="#214860"/>
+<text x="151" y="389" font-size="21" font-weight="700" fill="white" text-anchor="middle">客服问答</text>
+<text x="151" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">检索与 Wiki 复用</text>
+<rect x="262" y="354" width="201" height="86" rx="9" fill="#214860"/>
+<text x="362.5" y="389" font-size="21" font-weight="700" fill="white" text-anchor="middle">运营计划</text>
+<text x="362.5" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">全局规划与专家评议</text>
+<path d="M468 397 H499" stroke="#a3e2d5" stroke-width="2.5"/>
+<path d="M490 390 L499 397 L490 404" fill="none" stroke="#a3e2d5" stroke-width="2.5"/>
+<rect x="505" y="354" width="216" height="86" rx="9" fill="#214860"/>
+<text x="613" y="389" font-size="21" font-weight="700" fill="#a3e2d5" text-anchor="middle">LangGraph</text>
+<text x="613" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">分岗研究、写作与审核</text>
+<rect x="808" y="262" width="314" height="194" rx="13" fill="#fff1da"/>
+<text x="965" y="300" font-size="22" font-weight="700" fill="#914e0b" text-anchor="middle">HTTP → MCP · 8115</text>
+<text x="965" y="332" font-size="19" fill="#70481a" text-anchor="middle">可选网关</text>
+<path d="M833 350H1097" stroke="#ebd7b3" stroke-width="1.5"/>
+<text x="965" y="387" font-size="19" fill="#70481a" text-anchor="middle">仅为本人的任务生成草稿</text>
+<text x="965" y="419" font-size="19" fill="#70481a" text-anchor="middle">只读检索当前知识快照</text>
+<g transform="translate(0 106)">
+<path d="M806 275 H744" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
+<text x="772" y="262" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">草稿</text>
 <path d="M965 352 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
 <text x="1026" y="391" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">只读搜索</text>
 <path d="M195 352 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
@@ -49,9 +64,10 @@
 <text x="195.0" y="612.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">DeepSeek</text>
 <text x="195.0" y="640.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">规划、研究、写作与评议</text>
 <rect x="808" y="572" width="314" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
-<text x="965.0" y="612.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">知识快照与 Milvus</text>
+<text x="965.0" y="612.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">知识快照 / Milvus</text>
 <text x="965.0" y="640.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">按模式使用样例或向量索引</text>
 <rect x="423" y="572" width="314" height="88" rx="13" fill="#ffffff" stroke="#cfdee7" stroke-width="1.5"/>
-<text x="580" y="607" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">模型回执到达后按用量结算</text>
+<text x="580" y="607" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">收到模型回执后按用量结算</text>
 <text x="580" y="635" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">图片、语音和向量化另计</text>
+</g>
 </g><defs><marker id="arrow" orient="auto" markerWidth="8" markerHeight="8" refX="6" refY="4"><path d="M1 1L6 4L1 7" fill="none" stroke="#648395" stroke-width="1.25"/></marker></defs></svg>
