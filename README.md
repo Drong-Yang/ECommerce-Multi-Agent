@@ -2,11 +2,19 @@
 
 **把一次客服咨询转成有据可查的售后 Wiki 和消费者 FAQ。** 商品研究员和规则研究员分头查证。遇到资料缺口，监督者只安排相关岗位补查。运营人员可以追溯原文，分别审核和发布两份内容。
 
-[快速启动](#快速启动) · [三个业务场景](#演示三个场景) · [系统架构](#系统架构) · [网关与用量](#网关与用量) · [测试与评估](#测试与评估) · [技术说明](docs/多智能体协同技术说明.md)
+[快速启动](#快速启动) · [工作台截图](#工作台截图) · [三个业务场景](#演示三个场景) · [系统架构](#系统架构) · [网关与用量](#网关与用量) · [测试与评估](#测试与评估) · [技术说明](docs/多智能体协同技术说明.md)
 
 ![从耳机拆封退货咨询生成两份内容。发布后，客服可直接复用唯一命中的 Wiki 答复，FAQ 则提供参考。](docs/diagrams/customer-to-content.svg)
 
 **技术栈**　Python 3.13 · FastAPI · LangGraph · PostgreSQL · Milvus · MCP · DeepSeek · Vue 3 / React
+
+## 工作台截图
+
+以“耳机拆封后能退吗？”为例，运营人员先核对来源和计划预算，确认执行后再检查两个任务的进度。下图来自当前工作台的模拟模式，使用本地样例资料。
+
+![运营协同工作台显示计划 Token 上限、已确认的来源以及 Wiki 和 FAQ 两项任务](docs/images/08-handoff.png)
+
+[计划预览](docs/images/14-plan-preview.png) · [Wiki 审核](docs/images/02-wiki-review.png) · [客服复问](docs/images/04-wiki-reuse.png) · [主推评议](docs/images/09-debate.png) · [预算拦截](docs/images/13-token-budget.png)
 
 ## 三组对照实验
 
@@ -15,6 +23,8 @@
 | 客服能否复用审核过的答复？ | 补充资料、审核问法和别名后，80 条模拟咨询中缺少依据的问法从 **71 条降到 5 条**。其余 75 条直接命中 Wiki。 |
 | 规划器能否同时处理拆封退货和运费问题？ | 这条需求初测时触发了备用流程。调整岗位顺序、合并同岗任务并约束字段后，同一批合成需求的计划校验通过数从 **9/10 增至 10/10**。 |
 | 同一份计划预览并发提交两次，会调用几次规划器？ | 在同一进程内按账号和幂等键合并请求。20 组双请求下，模拟规划器调用从 **40 次降到 20 次**，两版都保存了 20 个计划。 |
+
+![80 条模拟咨询的路由变化。66 条补证后获得答复，9 条从普通检索转为复用，5 条暂缓处理。](docs/diagrams/wiki-replay.svg)
 
 [实验记录](docs/validation.md)中的内容规划数据来自 DeepSeek 同题复测，初测没有保留触发备用流程的原始响应。Wiki 和并发预览可用[离线脚本](scripts/verify_readme.py)复核。这 [80 条问法](knowledge/wiki-drill/README.md)参与过知识整理，命中比例无法代表新问题的表现。
 
@@ -53,9 +63,11 @@ Pop-Location
 
 > 分析最近客户关于耳机拆封退货的咨询，整理一份售后 Wiki 草稿，并撰写一篇面向消费者的 FAQ。
 
-点击「生成协作计划」，系统在当前账号最近更新的 50 个会话中查找相关提问，合并重复问法并展示频次。选定一条合格咨询后确认执行。两项内容任务共享同一条线索，分别保留自己的进度和审核结果。点击任务可以展开处理，也能返回所属计划。
+点击「生成协作计划」，系统在当前账号最近更新的 50 个会话中查找相关提问，合并重复问法并展示频次。预览时能看到咨询分析、售后 Wiki 和消费者 FAQ 三项分工，也能查看计划的 Token 上限。
 
-![一条已确认的咨询关联到待审核的 Wiki 草稿和待选题的 FAQ](docs/images/08-handoff.png)
+![确认执行之前核对三项分工、计划上限和勾选的原始咨询](docs/images/14-plan-preview.png)
+
+在「咨询来源」选中这条提问，点击「确认并执行」。回到[已分派的计划](#工作台截图)，售后 Wiki 进入人工审核，消费者 FAQ 等待选题。
 
 **发布后的区别**　FAQ 可作为客服回答的参考素材。售后 Wiki 的标准问题或已审别名在当前账号、有效快照下唯一命中时，客服直接复用审定答复，跳过本轮向量检索和回答模型。模型辅助回答只能作为线索，制作 Wiki 时还需独立资料。
 
@@ -64,7 +76,7 @@ Pop-Location
 
 ![运营确认咨询来源后，两项任务共用线索，分别进入审核和选题。](docs/diagrams/02-dispatch.svg)
 
-[查看大图](docs/diagrams/02-dispatch.svg) · [Mermaid 源文件](docs/diagrams/02-dispatch.mmd)
+[查看大图](docs/diagrams/02-dispatch.svg) · [Mermaid 流程定义](docs/diagrams/02-dispatch.mmd)
 
 </details>
 
@@ -87,7 +99,7 @@ Pop-Location
 
 ### 2. 有的岗位已经完成，另一个岗位还缺依据
 
-在「运营协同」输入 **SC-PB27 的重量、售后运费 FAQ**，确认执行并打开消费者 FAQ。展开「协作分工」，查看商品研究、规则研究和补查记录。
+在「运营协同」输入 **SC-PB27的重量、售后运费 FAQ**，确认执行并打开消费者 FAQ。展开「协作分工」，查看商品研究、规则研究和补查记录。
 
 下图中，商品研究员已经找到了重量。规则研究员缺少退货运费依据，监督者只改写了该岗位的检索词。第一次补查新增了两条规则，分别涉及质量问题和无理由退货。完成的商品研究结果得以保留。
 
@@ -100,7 +112,7 @@ Pop-Location
 
 ![仅重跑取得新证据的岗位。补查次数用尽或服务异常时，暂停并交给运营核对。](docs/diagrams/03-replanning.svg)
 
-[查看大图](docs/diagrams/03-replanning.svg) · [Mermaid 源文件](docs/diagrams/03-replanning.mmd)
+[查看大图](docs/diagrams/03-replanning.svg) · [Mermaid 流程定义](docs/diagrams/03-replanning.mmd)
 
 </details>
 
@@ -132,20 +144,20 @@ Pop-Location
 
 ![首轮分歧触发复议。仍有分歧时保留意见，等待人工裁决。](docs/diagrams/04-debate.svg)
 
-[查看大图](docs/diagrams/04-debate.svg) · [Mermaid 源文件](docs/diagrams/04-debate.mmd)
+[查看大图](docs/diagrams/04-debate.svg) · [Mermaid 流程定义](docs/diagrams/04-debate.mmd)
 
 </details>
 
 <details>
-<summary>查看真实模型的规划截图 · 选定主推型号后继续写作</summary>
+<summary>查看三项分工的计划预览 · 主推决策、消费者 FAQ 和商品文章</summary>
 
 下图使用另一条合成需求，要求在评议后继续生成两份内容。
 
 > 面向经常出差的商务人士，在 SC-PB10 和 SC-PB27 中选一款主推。按照结论撰写选购指南，并为消费者整理退货运费 FAQ。
 
-DeepSeek 在 `high` 推理强度下规划了多方评议、消费者 FAQ 和商品文章三项任务。截图停在确认执行前。
+这张截图来自模拟模式。预览列出多方评议、消费者 FAQ 和商品文章三项任务，确认后才会执行。页面上显示的是计划上限，不能据此计算实际用量。
 
-![真实模型生成的三项任务和待确认的协作计划](docs/images/07-supervisor.png)
+![模拟模式的三项分工、预算上限和确认执行入口](docs/images/07-supervisor.png)
 
 </details>
 
@@ -157,6 +169,8 @@ DeepSeek 在 `high` 推理强度下规划了多方评议、消费者 FAQ 和商�
 
 ![主应用协调客服、专家评议和 LangGraph 内容任务，直连独立知识 MCP。外部 HTTP 客户端通过可选网关接入。](docs/diagrams/05-system.svg)
 
+[查看大图](docs/diagrams/05-system.svg) · [Mermaid 流程定义](docs/diagrams/05-system.mmd)
+
 图中展示独立检索模式。默认演示在主应用内检索，无需启动独立 MCP 服务和 HTTP 网关。语音、图片和向量化按需配置。
 
 <details>
@@ -164,7 +178,7 @@ DeepSeek 在 `high` 推理强度下规划了多方评议、消费者 FAQ 和商�
 
 ![运营确认计划后，系统按需组织评议，分派客服、Wiki、文章或自由创作任务，已审内容供客服复用。](docs/diagrams/01-overview.svg)
 
-[查看大图](docs/diagrams/01-overview.svg) · [Mermaid 源文件](docs/diagrams/01-overview.mmd)
+[查看大图](docs/diagrams/01-overview.svg) · [Mermaid 流程定义](docs/diagrams/01-overview.mmd)
 
 </details>
 
@@ -191,13 +205,19 @@ DeepSeek 在 `high` 推理强度下规划了多方评议、消费者 FAQ 和商�
 | 模型用量 | 按计划或会话查看角色、推理强度、输入输出、估算费用、预留与拦截记录 |
 
 <details>
-<summary>查看自由创作与实时语音的历史演示截图</summary>
+<summary>查看商品原文、自由创作选题与语音状态入口</summary>
 
-这两张图来自早期版本，导航栏与当前工作台略有差异。
+在「客服试聊」询问“SC-PB27 多重？”，展开检索结果，可以对照商品原文中的净重 568 克。
 
-![自由创作的图文与配图](docs/images/05-creative-studio.png)
+![客服试聊中 SC-PB27 的重量答复与商品原文](docs/images/01-catalog-rag.png)
 
-![实时语音客服与通话字幕](docs/images/06-rtc-subtitles.png)
+在「自由创作」输入通勤与出差的选购主题，提交内容要求后，工作流停在「选择选题」，由运营人员决定写作方向。
+
+![当前自由创作面板显示历史记录和待选题列表](docs/images/05-creative-studio.png)
+
+「客服试聊」右侧可以检查语音接入状态。截图来自未启动 RTC 的文字工作台，没有发起通话。实际语音环境的配置见[接入指南](docs/MANUAL_ACCEPTANCE.md)。
+
+![客服试聊首页的示例提问与实时语音状态检查入口](docs/images/06-voice-entry.png)
 
 </details>
 
@@ -218,7 +238,9 @@ DeepSeek 在 `high` 推理强度下规划了多方评议、消费者 FAQ 和商�
 
 ![预览先合并同键请求，网关再执行预算检查和用量结算](docs/diagrams/06-budget.svg)
 
-下面的隔离测试将预算设为 1 Token。页面显示待申请 17,992，实际拦截 1 次，已确认用量为 0。请求在发送前被拒绝，测试没有产生模型费用。
+[查看大图](docs/diagrams/06-budget.svg) · [Mermaid 流程定义](docs/diagrams/06-budget.mmd)
+
+下图来自独立的预算测试，启用真实请求路径并将预算设为 1 Token。页面显示待申请 17,992，实际拦截 1 次，已确认用量为 0。请求在发送前被拒绝，测试没有产生模型费用。
 
 ![模型用量页展示预算拦截、跟踪编号、角色与推理策略](docs/images/13-token-budget.png)
 

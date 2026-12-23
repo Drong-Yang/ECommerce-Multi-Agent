@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="460" viewBox="0 0 1160 460" role="img" aria-labelledby="title desc"><title id="title">同一批咨询，发布前后分别走哪条路？</title><desc id="desc">71 条无依据的问法中有 66 条补全证据。原有的 9 条普通检索也改为直接复用，另外 5 条继续等待补证。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1160" height="460" fill="#f2f7fb" rx="20"/>
+<rect x="0" y="0" width="1160" height="89" fill="#102e46" rx="18"/>
+<rect x="0" y="62" width="1160" height="27" fill="#102e46" rx="0"/>
+<text x="40" y="56" font-size="29" font-weight="700" fill="white" text-anchor="start">同一批咨询，发布前后分别走哪条路？</text>
+<text x="1119" y="55" font-size="19" font-weight="700" fill="#9bead6" text-anchor="end">80 条模拟问法   /   20 个主题</text>
+<text x="38" y="132" font-size="20" font-weight="700" fill="#446078" text-anchor="start">整理前</text>
+<text x="383" y="132" font-size="20" font-weight="700" fill="#446078" text-anchor="start">补证与审核</text>
+<text x="863" y="132" font-size="20" font-weight="700" fill="#446078" text-anchor="start">发布后重放</text>
+<rect x="38" y="153" width="252" height="142" fill="#ffffff" rx="12"/>
+<text x="59" y="211" font-size="33" font-weight="700" fill="#102e46" text-anchor="start">71 条</text>
+<text x="59" y="251" font-size="22" font-weight="400" fill="#446078" text-anchor="start">缺少可用依据</text>
+<rect x="38" y="313" width="252" height="62" fill="#dfedff" rx="12"/>
+<text x="57" y="353" font-size="25" font-weight="700" fill="#225b9a" text-anchor="start">9 条</text>
+<text x="272" y="352" font-size="20" font-weight="600" fill="#225b9a" text-anchor="end">普通检索</text>
+<rect x="383" y="153" width="380" height="62" fill="#ffebcf" rx="12"/>
+<text x="402" y="193" font-size="25" font-weight="700" fill="#915118" text-anchor="start">5 条</text>
+<text x="745" y="192" font-size="20" font-weight="600" fill="#915118" text-anchor="end">已有证据互相冲突</text>
+<rect x="383" y="233" width="380" height="62" fill="#d7f4eb" rx="12"/>
+<text x="402" y="273" font-size="25" font-weight="700" fill="#006b5d" text-anchor="start">66 条</text>
+<text x="745" y="272" font-size="20" font-weight="600" fill="#006b5d" text-anchor="end">补齐依据，审核后发布</text>
+<rect x="383" y="313" width="380" height="62" fill="#dfedff" rx="12"/>
+<text x="402" y="353" font-size="25" font-weight="700" fill="#225b9a" text-anchor="start">9 条</text>
+<text x="745" y="352" font-size="20" font-weight="600" fill="#225b9a" text-anchor="end">整理成已审标准问法</text>
+<rect x="863" y="153" width="259" height="62" fill="#ffebcf" rx="12"/>
+<text x="882" y="193" font-size="25" font-weight="700" fill="#915118" text-anchor="start">5 条</text>
+<text x="1104" y="192" font-size="20" font-weight="600" fill="#915118" text-anchor="end">等待补证</text>
+<rect x="863" y="233" width="259" height="142" fill="#d7f4eb" rx="12"/>
+<text x="886" y="290" font-size="33" font-weight="700" fill="#006b5d" text-anchor="start">75 条</text>
+<text x="886" y="330" font-size="21" font-weight="600" fill="#006b5d" text-anchor="start">直接复用已审答复</text>
+<path d="M290 198 C347 198, 323 184, 370 184" fill="none" stroke="#bd8244" stroke-width="3.5"/><path d="M367 177 L380 184 L367 191Z" fill="#bd8244"/>
+<path d="M763 184 C820 184, 803 184, 850 184" fill="none" stroke="#bd8244" stroke-width="3.5"/><path d="M847 177 L860 184 L847 191Z" fill="#bd8244"/>
+<path d="M290 248 C347 248, 323 264, 370 264" fill="none" stroke="#199681" stroke-width="3.5"/><path d="M367 257 L380 264 L367 271Z" fill="#199681"/>
+<path d="M763 264 C820 264, 803 264, 850 264" fill="none" stroke="#199681" stroke-width="3.5"/><path d="M847 257 L860 264 L847 271Z" fill="#199681"/>
+<path d="M290 344 C347 344, 323 344, 370 344" fill="none" stroke="#4983bd" stroke-width="3.5"/><path d="M367 337 L380 344 L367 351Z" fill="#4983bd"/>
+<path d="M763 344 C820 344, 803 344, 850 344" fill="none" stroke="#199681" stroke-width="3.5"/><path d="M847 337 L860 344 L847 351Z" fill="#199681"/>
+<path d="M38 394 H1122" stroke="#cedfe9" stroke-width="1.6"/>
+<text x="38" y="433" font-size="20" font-weight="600" fill="#446078" text-anchor="start">无依据占比</text>
+<text x="170" y="434" font-size="24" font-weight="700" fill="#006b5d" text-anchor="start">88.75%  →  6.25%</text>
+<text x="1120" y="432" font-size="19" font-weight="400" fill="#446078" text-anchor="end">同题回放衡量已整理问法的覆盖范围。</text>
+</g></svg>

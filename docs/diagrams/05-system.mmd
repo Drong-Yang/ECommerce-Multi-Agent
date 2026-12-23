@@ -3,17 +3,18 @@ flowchart TB
     B["React 语音页 · 5179 / RTC 回调"]:::human --> API
     C["外部 HTTP 客户端"]:::human -->|受限令牌| G["可选 HTTP → MCP 网关 · 8115"]:::gate
     G -->|仅本人 Wiki 草稿| API["FastAPI · 文字 8015 / 语音 8010 · 账号与任务归属校验"]:::plan
-    G -->|只读搜索| MCP["独立知识 MCP · 9115"]:::work
+    G -->|只读搜索| MCP["只读知识 MCP · 9115 · 返回片段编号与哈希"]:::work
     API --> CHAT["客服问答与 Wiki 复用"]:::work
     API --> OPS["运营计划与专家评议"]:::work
     API -->|远端检索模式直连| MCP
     OPS --> GRAPH["LangGraph · 分岗研究、写作与审核"]:::plan
-    CHAT --> L["统一 LLM 网关 · 进程内"]:::plan
+    CHAT --> L["统一 LLM 网关 · 进程内按岗选择模型与推理强度"]:::plan
     GRAPH --> L
-    GRAPH -->|任务与检查点| DB[("PostgreSQL")]:::data
-    L -->|预留与结算| DB
+    OPS --> L
+    GRAPH -->|任务与检查点| DB[("PostgreSQL · 计划、检查点与用量账本")]:::data
+    L -->|预留与结算，缺回执时保留占用| DB
     L -->|按岗选择推理强度| DS["DeepSeek 文本模型"]:::gate
-    MCP --> K[("样例快照 / Milvus")]:::data
+    MCP --> K[("样例资料 / Milvus · 固定快照与商品范围")]:::data
     classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
     classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px
     classDef data fill:#EAF2FC,stroke:#5B84BB,color:#1D4369,stroke-width:1.4px

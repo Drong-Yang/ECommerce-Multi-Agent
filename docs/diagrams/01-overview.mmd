@@ -1,9 +1,9 @@
 flowchart TB
-    A(["运营人员提交需求"]):::human --> B["全局监督者 · 拆分任务与分配角色"]:::plan
+    A(["运营人员提交需求"]):::human --> B["全局规划器 · 拆分任务与识别依赖"]:::plan
     B --> C["预览分工 · 按需分析近期咨询"]:::data
-    C --> D["人工确认计划与来源"]:::human
+    C --> D["运营确认分工、来源与预算"]:::human
     D -->|主推决策| F["专家独立评议 · 按需复议"]:::work
-    F -->|一致或人工裁决| G["分派已确认的任务"]:::plan
+    F -->|一致或人工裁决| G["分派任务 · 父计划按编号汇总进度"]:::plan
     D -->|常规任务| G
     G --> H["客服试聊"]:::work
     G --> I["售后 Wiki"]:::work
@@ -11,11 +11,11 @@ flowchart TB
     G --> K["自由创作"]:::work
     H --> R["保存问答与证据"]:::data
     I --> S["核实来源 · 起草知识页"]:::data
-    J --> L["内容监督者 · 按需补查"]:::plan
+    J --> L["内容规划器 · 分岗研究与按需补查"]:::plan
     L --> M["人工选题 · 写作与校验"]:::work
     M --> N["人工审核"]:::human
     S --> N
-    N -->|单独发布 FAQ 或 Wiki| O[("供后续客服复用")]:::data
+    N -->|单独发布 FAQ 或 Wiki| O[("Wiki 供客服复用 · FAQ 供检索参考")]:::data
     K --> P["人工选题与审稿"]:::human
     classDef plan fill:#18364B,stroke:#18364B,color:#FFFFFF,stroke-width:1.6px
     classDef work fill:#E6F5EE,stroke:#31906F,color:#124832,stroke-width:1.4px

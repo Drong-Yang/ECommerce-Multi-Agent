@@ -1,73 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="803" viewBox="0 0 1160 803" role="img" aria-labelledby="title desc"><title id="title">多智能体协作与服务架构</title><desc id="desc">主应用直连知识 MCP。外部 HTTP 客户端通过可选网关检索资料或生成待审草稿。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<rect x="0" y="0" width="1160" height="803" rx="20" fill="#f5f9fc" stroke="none" stroke-width="1.5"/>
-<rect x="38" y="26" width="6" height="65" rx="3" fill="#08766c" stroke="none" stroke-width="1.5"/>
-<text x="62" y="51" font-size="29" font-weight="700" fill="#102f46" text-anchor="start">多智能体协作与服务架构</text>
-<text x="62" y="88" font-size="19" font-weight="400" fill="#425c72" text-anchor="start">主应用直连知识 MCP。外部 HTTP 客户端通过可选网关检索资料或生成待审草稿。</text>
-<text x="1122" y="49" font-size="19" font-weight="700" fill="#08766c" text-anchor="end">SYSTEM    /    05</text>
-<rect x="38" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
-<text x="195.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">Vue 运营工作台</text>
-<text x="195.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">文字 5185  ·  语音模式 5178</text>
-<rect x="423" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
-<text x="580.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">React 语音页</text>
-<text x="580.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">5179  ·  RTC 与回调</text>
-<rect x="808" y="125" width="314" height="88" rx="13" fill="#eee9fd" stroke="none" stroke-width="1.5"/>
-<text x="965.0" y="165.0" font-size="22" font-weight="700" fill="#63469a" text-anchor="middle">外部工具客户端</text>
-<text x="965.0" y="193.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">HTTP  ·  限定权限的令牌</text>
-<path d="M195 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<path d="M580 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<path d="M965 214 V255" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<rect x="38" y="262" width="699" height="194" rx="13" fill="#102f46"/>
-<text x="387.5" y="300" font-size="23" font-weight="700" fill="white" text-anchor="middle">FastAPI 主应用　·　文字 8015 / 语音 8010</text>
-<text x="387.5" y="332" font-size="19" fill="#cfe1eb" text-anchor="middle">校验账号与任务归属，按业务类型分派任务</text>
-<rect x="54" y="354" width="194" height="86" rx="9" fill="#214860"/>
-<text x="151" y="389" font-size="21" font-weight="700" fill="white" text-anchor="middle">客服问答</text>
-<text x="151" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">检索与 Wiki 复用</text>
-<rect x="262" y="354" width="201" height="86" rx="9" fill="#214860"/>
-<text x="362.5" y="389" font-size="21" font-weight="700" fill="white" text-anchor="middle">运营计划</text>
-<text x="362.5" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">全局规划与专家评议</text>
-<path d="M468 397 H499" stroke="#a3e2d5" stroke-width="2.5"/>
-<path d="M490 390 L499 397 L490 404" fill="none" stroke="#a3e2d5" stroke-width="2.5"/>
-<rect x="505" y="354" width="216" height="86" rx="9" fill="#214860"/>
-<text x="613" y="389" font-size="21" font-weight="700" fill="#a3e2d5" text-anchor="middle">LangGraph</text>
-<text x="613" y="419" font-size="18" fill="#d7e8ef" text-anchor="middle">分岗研究、写作与审核</text>
-<rect x="808" y="262" width="314" height="194" rx="13" fill="#fff1da"/>
-<text x="965" y="300" font-size="22" font-weight="700" fill="#914e0b" text-anchor="middle">HTTP → MCP · 8115</text>
-<text x="965" y="332" font-size="19" fill="#70481a" text-anchor="middle">可选网关</text>
-<path d="M833 350H1097" stroke="#ebd7b3" stroke-width="1.5"/>
-<text x="965" y="387" font-size="19" fill="#70481a" text-anchor="middle">仅为本人的任务生成草稿</text>
-<text x="965" y="419" font-size="19" fill="#70481a" text-anchor="middle">只读检索当前知识快照</text>
-<g transform="translate(0 106)">
-<path d="M806 275 H744" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="772" y="262" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">草稿</text>
-<path d="M965 352 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="1026" y="391" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">只读搜索</text>
-<path d="M195 352 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<path d="M580 352 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="251" y="389" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">按岗生成</text>
-<text x="631" y="389" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">持久化</text>
-<path d="M703 352 V382 Q703 393 714 393 H870 Q881 393 881 404 V421" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="792" y="384" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">快照检索</text>
-<rect x="38" y="428" width="314" height="88" rx="13" fill="#ddf5ee" stroke="none" stroke-width="1.5"/>
-<text x="195.0" y="468.0" font-size="22" font-weight="700" fill="#08766c" text-anchor="middle">统一 LLM 网关</text>
-<text x="195.0" y="496.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">进程内模块  ·  角色策略</text>
-<rect x="423" y="428" width="314" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
-<text x="580.0" y="468.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">PostgreSQL</text>
-<text x="580.0" y="496.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">任务、检查点与预算账本</text>
-<rect x="808" y="428" width="314" height="88" rx="13" fill="#ddf5ee" stroke="none" stroke-width="1.5"/>
-<text x="965.0" y="468.0" font-size="22" font-weight="700" fill="#08766c" text-anchor="middle">独立知识 MCP · 9115</text>
-<text x="965.0" y="496.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">按快照返回引用与哈希</text>
-<path d="M354 473 H416" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<text x="387" y="460" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">预留</text>
-<path d="M195 518 V565" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<path d="M965 518 V565" stroke="#648395" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.5" marker-end="url(#arrow)" />
-<rect x="38" y="572" width="314" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
-<text x="195.0" y="612.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">DeepSeek</text>
-<text x="195.0" y="640.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">规划、研究、写作与评议</text>
-<rect x="808" y="572" width="314" height="88" rx="13" fill="#e4effe" stroke="none" stroke-width="1.5"/>
-<text x="965.0" y="612.0" font-size="22" font-weight="700" fill="#225790" text-anchor="middle">知识快照 / Milvus</text>
-<text x="965.0" y="640.0" font-size="18" font-weight="400" fill="#425c72" text-anchor="middle">按模式使用样例或向量索引</text>
-<rect x="423" y="572" width="314" height="88" rx="13" fill="#ffffff" stroke="#cfdee7" stroke-width="1.5"/>
-<text x="580" y="607" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">收到模型回执后按用量结算</text>
-<text x="580" y="635" font-size="17" font-weight="500" fill="#425c72" text-anchor="middle">图片、语音和向量化另计</text>
-</g>
-</g><defs><marker id="arrow" orient="auto" markerWidth="8" markerHeight="8" refX="6" refY="4"><path d="M1 1L6 4L1 7" fill="none" stroke="#648395" stroke-width="1.25"/></marker></defs></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="754" viewBox="0 0 1160 754" role="img" aria-labelledby="title desc"><title id="title">三条接入路径，谁负责什么？</title><desc id="desc">工作台后端直连只读检索服务。外部 HTTP 应用另走可选网关。</desc><g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1160" height="754" fill="#f2f7fb" rx="20"/>
+<rect x="0" y="0" width="1160" height="89" fill="#102e46" rx="18"/>
+<rect x="0" y="62" width="1160" height="27" fill="#102e46" rx="0"/>
+<text x="40" y="56" font-size="29" font-weight="700" fill="white" text-anchor="start">三条接入路径，谁负责什么？</text>
+<text x="1119" y="55" font-size="19" font-weight="700" fill="#9bead6" text-anchor="end">05   /   系统架构</text>
+<rect x="38" y="120" width="326" height="88" fill="#eee8fc" rx="12"/>
+<text x="201.0" y="160.0" font-size="22" font-weight="700" fill="#624196" text-anchor="middle">Vue 运营工作台</text>
+<text x="201.0" y="188.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">文字模式 5185 · 语音模式 5178</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M201 209 V246" /><path transform="translate(201 246)" d="M-6 -10 L0 0 L6 -10"/></g>
+<rect x="417" y="120" width="326" height="88" fill="#eee8fc" rx="12"/>
+<text x="580.0" y="160.0" font-size="22" font-weight="700" fill="#624196" text-anchor="middle">React 语音页</text>
+<text x="580.0" y="188.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">5179 · RTC 会话与回调</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M580 209 V246" /><path transform="translate(580 246)" d="M-6 -10 L0 0 L6 -10"/></g>
+<rect x="796" y="120" width="326" height="88" fill="#eee8fc" rx="12"/>
+<text x="959.0" y="160.0" font-size="22" font-weight="700" fill="#624196" text-anchor="middle">外部 HTTP 应用</text>
+<text x="959.0" y="188.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">携带限定权限的工具令牌</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M959 209 V246" /><path transform="translate(959 246)" d="M-6 -10 L0 0 L6 -10"/></g>
+<rect x="38" y="251" width="705" height="166" fill="#102e46" rx="12"/>
+<text x="390" y="289" font-size="23" font-weight="700" fill="white" text-anchor="middle">FastAPI 主应用  ·  文字 8015 / 语音 8010</text>
+<rect x="57" y="308" width="213" height="86" fill="#204961" rx="12"/>
+<text x="163.5" y="347.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">客服试聊</text>
+<text x="163.5" y="375.0" font-size="18" font-weight="400" fill="#dcebf4" text-anchor="middle">检索与 Wiki 复用</text>
+<rect x="284" y="308" width="213" height="86" fill="#204961" rx="12"/>
+<text x="390.5" y="347.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">运营计划</text>
+<text x="390.5" y="375.0" font-size="18" font-weight="400" fill="#dcebf4" text-anchor="middle">规划与主推评议</text>
+<rect x="511" y="308" width="213" height="86" fill="#204961" rx="12"/>
+<text x="617.5" y="347.0" font-size="22" font-weight="700" fill="white" text-anchor="middle">LangGraph</text>
+<text x="617.5" y="375.0" font-size="18" font-weight="400" fill="#dcebf4" text-anchor="middle">分岗研究与审核</text>
+<rect x="796" y="251" width="326" height="98" fill="#ffebcf" rx="12"/>
+<text x="959.0" y="296.0" font-size="22" font-weight="700" fill="#915118" text-anchor="middle">HTTP → MCP  ·  8115</text>
+<text x="959.0" y="324.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">可选网关，核对工具权限</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M934 350 V379 H749" /><path transform="translate(749 379)" d="M10 -6 L0 0 L10 6"/></g>
+<text x="842" y="371" font-size="16" font-weight="700" fill="#915118" text-anchor="middle">本人草稿</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1005 350 V482" /><path transform="translate(1005 482)" d="M-6 -10 L0 0 L6 -10"/></g>
+<text x="1019" y="426" font-size="17" font-weight="400" fill="#446078" text-anchor="start">检索</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M201 418 V482" /><path transform="translate(201 482)" d="M-6 -10 L0 0 L6 -10"/></g>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M580 418 V482" /><path transform="translate(580 482)" d="M-6 -10 L0 0 L6 -10"/></g>
+<text x="216" y="454" font-size="17" font-weight="400" fill="#446078" text-anchor="start">按岗调用</text>
+<text x="595" y="454" font-size="17" font-weight="400" fill="#446078" text-anchor="start">保存状态</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M709 419 V442 H866 V482" /><path transform="translate(866 482)" d="M-6 -10 L0 0 L6 -10"/></g>
+<text x="801" y="433" font-size="16" font-weight="500" fill="#446078" text-anchor="middle">快照检索</text>
+<rect x="38" y="487" width="326" height="88" fill="#d7f4eb" rx="12"/>
+<text x="201.0" y="527.0" font-size="22" font-weight="700" fill="#006b5d" text-anchor="middle">统一 LLM 网关</text>
+<text x="201.0" y="555.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">进程内模块，选择模型与推理强度</text>
+<rect x="417" y="487" width="326" height="88" fill="#dfedff" rx="12"/>
+<text x="580.0" y="527.0" font-size="22" font-weight="700" fill="#225b9a" text-anchor="middle">PostgreSQL</text>
+<text x="580.0" y="555.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">计划、检查点与用量账本</text>
+<rect x="796" y="487" width="326" height="88" fill="#d7f4eb" rx="12"/>
+<text x="959.0" y="527.0" font-size="22" font-weight="700" fill="#006b5d" text-anchor="middle">知识 MCP  ·  9115</text>
+<text x="959.0" y="555.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">只读检索，返回片段编号和哈希</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M365 531 H412" /><path transform="translate(412 531)" d="M-10 -6 L0 0 L-10 6"/></g>
+<text x="390" y="518" font-size="16" font-weight="500" fill="#446078" text-anchor="middle">预留</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M201 576 V618" /><path transform="translate(201 618)" d="M-6 -10 L0 0 L6 -10"/></g>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M959 576 V618" /><path transform="translate(959 618)" d="M-6 -10 L0 0 L6 -10"/></g>
+<rect x="38" y="623" width="326" height="88" fill="#dfedff" rx="12"/>
+<text x="201.0" y="663.0" font-size="22" font-weight="700" fill="#225b9a" text-anchor="middle">DeepSeek</text>
+<text x="201.0" y="691.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">规划、研究、评议与文本生成</text>
+<rect x="796" y="623" width="326" height="88" fill="#dfedff" rx="12"/>
+<text x="959.0" y="663.0" font-size="22" font-weight="700" fill="#225b9a" text-anchor="middle">样例资料 / Milvus</text>
+<text x="959.0" y="691.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">固定知识快照与商品范围</text>
+<rect x="417" y="623" width="326" height="88" fill="#ffffff" rx="12"/>
+<text x="580.0" y="663.0" font-size="22" font-weight="700" fill="#446078" text-anchor="middle">用量结算</text>
+<text x="580.0" y="691.0" font-size="18" font-weight="400" fill="#446078" text-anchor="middle">按回执核对，缺失时保留占用</text>
+<g stroke="#608098" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M201 576 V601 H580 V618" /><path transform="translate(580 618)" d="M-6 -10 L0 0 L6 -10"/></g>
+</g></svg>
